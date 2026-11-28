@@ -5,11 +5,88 @@
     <link>https://github.com/YanLiang518/ai-supernode-rss</link>
     <description>聚焦 AI 超节点、GPU/加速芯片、Scale-up 互联、NPO/CPO、液冷、供电与头部厂商架构动态。</description>
     <language>zh-cn</language>
-    <pubDate>Sat, 28 Nov 2026 05:00:00 +0800</pubDate>
-    <lastBuildDate>Sat, 28 Nov 2026 05:00:00 +0800</lastBuildDate>
+    <pubDate>Sun, 29 Nov 2026 05:00:00 +0800</pubDate>
+    <lastBuildDate>Sun, 29 Nov 2026 05:00:00 +0800</lastBuildDate>
     <ttl>15</ttl>
     <atom:link href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/feed.xml" rel="self" type="application/rss+xml"/>
             <item>
+      <title>AI算力架构前沿简报｜2026年11月29日</title>
+      <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-29.html</link>
+      <guid isPermaLink="false">ai-supernode-brief-2026-11-29</guid>
+      <pubDate>Sun, 29 Nov 2026 05:00:00 +0800</pubDate>
+      <description><![CDATA[<article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年11月29日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-11-28 05:00—2026-11-29 05:00。过去24小时未检出足以单独改变系统架构基线的官方新品；本期不凑数，回溯SC26会后Proceedings，收录2项此前90期未完整分析、且会直接改变训练可靠性与长上下文推理硬件配置方法的论文证据。</p>
+<p><strong>本期判断：</strong>第一，万卡训练的可靠性不能只统计“GPU是否掉卡”，永久性数据通路缺陷可能持续污染梯度而不触发显式错误；第二，长序列投机解码不再只是增加一台draft模型，收益取决于KV驻留、验证拓扑与序列位置。两者都要求硬件从单纯提供峰值性能，转向暴露可观测、可隔离、可恢复的运行时状态。</p>
+<p><strong>证据口径：</strong>两项均为SC26同行评审论文。LLM-PRISM是RTL级故障模拟与Megatron-LM随机注入结合的7,664次训练实验，不是生产GPU现场失效率统计；DiffSpec是在4张NVIDIA H100、最长128K序列上的论文实验，最高倍率不能外推到任意模型、质量门槛或集群拓扑。</p>
+</header>
+
+<section>
+<h2>一、本期2项架构相关发现</h2>
+
+<h3>1. LLM-PRISM：GPU永久故障可能不掉卡，却在低精度训练中静默放大为模型发散</h3>
+<p><strong>发生/发布日期：</strong>2026-11-19（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审、硬件RTL故障模型加训练注入实验</p>
+<p><strong>业务变化：</strong>随着训练集群规模、运行时长和芯片利用率增长，制造逃逸缺陷与硅老化不再只表现为可被调度器看到的ECC告警或设备掉线。LLM-PRISM将RTL级GPU故障模拟与Megatron-LM中的随机注入引擎结合，在FP16、BF16和FP8三种数值格式下完成7,664次训练运行。论文结论是：LLM训练可以容忍低频故障，但影响高度不均；关键数据通路和特定精度格式在中等故障率下就可能造成灾难性发散。</p>
+<p><strong>为什么发生：</strong>梯度、参数和优化器状态会在数十亿次运算及多轮collective中重复使用。一处没有被检测到的永久性计算或数据通路错误，不一定立即产生NaN或进程崩溃，却可能持续偏置梯度，并通过数据并行同步扩散到所有副本。FP8等低精度格式的动态范围、舍入与缩放策略不同，也使相同bit或通路故障的后果不再等价。</p>
+<p><strong>计算/数据特征：</strong>这是“低幅度、持续、跨step累积”的错误，而不是单次显式故障。其危险程度同时取决于故障所在单元、注入频率、数值格式、训练阶段以及是否进入会被全局同步的状态。只检查链路CRC、HBM ECC和CUDA返回码，不能证明模型状态没有被污染。</p>
+<p><strong>触碰的技术边界：</strong>“只要GPU没有掉卡、ECC没有超过阈值，训练结果就可信”的假设开始失效。传统RAS更擅长检测硬错误和可纠正存储错误，但论文揭示的关键问题是计算数据通路中的静默错误。Checkpoint也不是天然安全网：若损坏在保存前已进入模型状态，最新Checkpoint可能同样被污染。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）不同通路与精度的故障敏感性高度不均；（高概率推断）GPU需要在Tensor Core、累加器、缩放单元与片上数据通路增加更细粒度奇偶校验、冗余计算或结果抽检；训练框架需要用loss/gradient分布、跨副本一致性和周期性golden-step验证联合检测。调度器应支持按可疑GPU隔离、回放最近step及回退到已验证Checkpoint，而不是只重启进程。未来可靠性指标应从“卡小时故障率”扩展到“每有效训练step的未检出错误概率”。</p>
+<p><strong>采购与验证问题：</strong>要求区分HBM、互联、Tensor Core与控制通路的SDC覆盖率；在FP8/BF16训练中做故障注入，测检测延迟、误报率、受污染step数量和恢复开销；Checkpoint应记录硬件健康证据与验证状态，避免回退到已污染副本。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap134.html">SC26 Proceedings：LLM-PRISM</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap134&amp;sess=sess228">SC26现场议程（2026-11-19）</a></p>
+
+<h3>2. DiffSpec：128K长序列把投机解码从“多猜几个token”推进到KV驻留与拓扑感知验证</h3>
+<p><strong>发生/发布日期：</strong>2026-11-18（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审、4×H100论文实验</p>
+<p><strong>业务变化：</strong>长上下文Agent、代码生成和研究任务需要持续生成数万token，传统自回归Decode每步都要读取模型权重和不断增长的KV Cache。DiffSpec报告在4张NVIDIA H100、最长128K序列上，相对EAGLE-3、TriForce与MagicDec分别取得最高7.72倍、3.45倍和2.36倍端到端加速。</p>
+<p><strong>为什么发生：</strong>常规投机解码在每一步使用近似一致的draft策略，但长序列后段的错误候选代价更高：被拒绝的draft token不仅浪费计算，还会制造不规则KV访问与验证开销。DiffSpec根据序列位置的收益差异构造draft，使用相关性感知KV选择和自适应draft tree，把更多资源投向高收益区段。</p>
+<p><strong>计算/数据特征：</strong>系统侧同时采用复用感知KV驻留与拓扑感知的融合验证。由此，投机解码的关键资源不再只是draft模型FLOPS，而是draft/target之间共享或搬运多少KV、哪些候选能在同一GPU或高速互联域内批量验证，以及被拒绝候选造成多少无效HBM流量。序列越长，KV容量和HBM带宽越可能先于算力成为边界。</p>
+<p><strong>触碰的技术边界：</strong>“投机解码只需给主模型配一个更小draft模型”的简化假设失效。最高7.72倍依赖模型、序列、接受率、基线实现与质量约束；4张H100结果不能说明跨机架部署仍能维持倍率。如果KV迁移经过Scale-Out网络，网络延迟和带宽可能抵消省下的target计算；如果draft tree扩大过快，也会增加显存容量和验证浪费。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）位置差异化投机、KV选择和融合验证在论文平台上显著加速长序列；（高概率推断）推理节点需要为draft与target提供可共享或低复制的KV内存域，优先在NVLink/PCIe或其他Scale-Up域内完成验证。HBM容量、内存带宽和GPU间状态传输应作为投机解码硬件规格的一部分；调度器还要按序列位置、接受率和KV驻留位置决定draft宽度，而不是全程固定。</p>
+<p><strong>采购与验证问题：</strong>必须在相同模型质量、相同输出长度和相同SLO下复测；分别记录接受率、draft/target算力、KV峰值、HBM读取量、GPU间传输量、P50/P99及每token能耗，并增加单机、Scale-Up域和跨机架三种拓扑对比。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap547.html">SC26 Proceedings：DiffSpec</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap547&amp;sess=sess230">SC26现场议程（2026-11-18）</a></p>
+</section>
+
+<section>
+<h2>二、今日架构主线</h2>
+<p><strong>AI系统正在把“正确性状态”和“推理中间状态”一起推入硬件控制面。</strong></p>
+<ul>
+<li>训练侧，只有loss下降并不能证明计算没有受到静默永久故障污染；硬件健康、数值格式和Checkpoint可信度必须关联。</li>
+<li>推理侧，只有draft模型速度快也不能保证长序列收益；KV驻留、候选接受率和验证拓扑决定真实加速。</li>
+<li>共同变化是：GPU、内存、互联和调度器需要共享更细粒度状态，支持异常隔离、状态回放和拓扑感知放置。</li>
+</ul>
+<p>因此，下一代超节点的评价不能只看峰值FLOPS和链路带宽，还应加入<strong>未检出错误概率、受污染状态范围、可验证Checkpoint恢复时间、每个被接受token的KV字节与互联字节</strong>。</p>
+</section>
+
+<section>
+<h2>三、会议雷达｜本周官网系统检查</h2>
+<ul>
+<li><strong>GTC Washington, D.C.（会前）：</strong>工作坊于2026-11-30开始，会议与展览为12-01至03。基础设施议程已明确出现“百万GPU AI Factory网络”“固定功率预算下的MaxLPS”“电网感知DSX Flex”“45°C液冷”和CPO可靠性等场次。它们目前只是议程目标；会中需要记录GPU域规模、网络层级、功率斜率、冷却入口条件及CPO故障/维修的原始数字，不能把“million-GPU”标题当作已部署单一Scale-Up域。来源：<a href="https://www.nvidia.com/gtc/dc/session-catalog/?keyThemes=Infrastructure">官方基础设施议程</a>。</li>
+<li><strong>AWS re:Invent（会前）：</strong>2026-11-30至12-04。继续核查Trainium/Inferentia、EFA/以太网、P/D分离、分布式KV缓存、存储和Agent执行环境；只有产品规格、正式可购边界或真实客户量化结果进入正文。来源：<a href="https://reinvent.awsevents.com/">大会官网</a>。</li>
+<li><strong>OCP液冷研讨会（会前）：</strong>2026-12-03将讨论45°C温水、微通道冷板、冷却液颗粒、腐蚀、生物污染、过滤和采样。会后重点寻找粒径/颗粒计数、压降、材料兼容性、寿命与维护周期；没有量化阈值则只保留雷达。来源：<a href="https://www.opencompute.org/events/ocp-educational-webinar/ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/">OCP官方页面</a>。</li>
+<li><strong>DesignCon 2027（会前）：</strong>2027-02-02至04，技术范围包含224/448Gb/s、PCIe 5/6/7、AI Scale-Up光互联、CPX/XPO/NPO/CPO和端到端电光协同仿真。当前仍是会议主题范围，后续只依据具体论文、测量方法和互操作结果调整技术基线。来源：<a href="https://www.designcon.com/education/education-overview/">官方技术议题</a>。</li>
+<li><strong>OCP 2026会后：</strong>本轮未发现新的Scale-Up 128/512/1000+无阻塞拓扑、NPO量产FRU/MTTR、224G/448G或800VDC量化原始证据；不重复收录既有厂商演示。</li>
+<li><strong>云栖2026会后：</strong>未发现阿里云新增正式规格、PPT或录播补充AL144/AL64、SNPO/ALink的GPU—交换拓扑、HBD规模、单卡Scale-Up带宽、光源位置、液冷或供电参数。过期展台资料仍只作为历史待确认项。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>可达、XML标签结构有效、RSS 2.0、<code>ttl=15</code>；写入前含90期，最新为2026-11-28，归档可达，未超过36小时阈值。</li>
+<li><strong>tech-alert-feed.xml：</strong>可达且XML有效，最新为2026-10-27，归档可达。该Feed属于条件预警，长时间无新item本身不能证明任务故障；本轮未能取得任务运行状态。</li>
+<li><strong>competitor-cost-feed.xml：</strong>可达且XML有效，最新为2026-11-16，归档可达；相对每周周期已超过“周期+36小时”，存在未运行或未发布疑点，但本轮无法取得任务状态，不能区分调度暂停、执行未发布或GitHub失败。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>可达且XML有效，最新为2026-11-21，归档可达；2026-11-28周期后尚未超过36小时宽限，暂不判异常。本轮未能取得任务状态。</li>
+<li><strong>ai-memory-feed.xml：</strong>可达且XML有效，最新为2026-11-20，归档可达；截至本期已到下一周期+36小时边界。上一轮可访问的任务记录显示2026-11-27确实运行、但结果明确称未完成Notion新增与RSS发布；本轮状态接口未返回记录。</li>
+</ul>
+<p><strong>系统告警：</strong>竞品成本周报已超过周期+36小时仍无新item；AI Memory周报上一周期运行但发布流程未完成。当前公开RSS文件和归档均可达，故不能把两项疑点直接归因于GitHub不可用或Follow缓存。这里只读报告，不自动修改其他任务。</p>
+</section>
+
+<footer>
+<p><strong>发布说明：</strong>仅使用公开来源；论文实验、会议议程和本简报推断已分别标注，未使用任何用户、公司或客户非公开信息。</p>
+</footer>
+</article>]]></description>
+    </item>
+    <item>
       <title>AI算力架构前沿简报｜2026年11月28日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-28.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-28</guid>
@@ -10779,147 +10856,6 @@
 </ul>
 <p>Jalapeño披露了分层Scale-up带宽，但没有确认铜、NPO或CPO物理实现，因此本期不据此推断其光互联路线。</p>]]></description>
 </item>
-    <item>
-      <title>AI算力架构前沿简报｜2026年8月25日</title>
-      <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-08-25.html</link>
-      <guid isPermaLink="false">ai-supernode-brief-2026-08-25</guid>
-      <pubDate>Tue, 25 Aug 2026 05:00:00 +0800</pubDate>
-      <description><![CDATA[
-
-<h2>今日判断</h2>
-<p><strong>今天最值得关注的上游变化，是生成式AI开始从“回答或生成素材”进入“直接交付完整工作产品”。</strong>阿里Wan3.0把单次视频生成延长到30秒，并可直接读取PPT、PDF、表格和网页；Perplexity Computer则把研究、分析和办公操作组合成持续执行的数字工作者。两者都会让计算从短请求转向长链路、多阶段、有状态任务。</p>
-<p>另一条信号来自NVIDIA据报斥资获取Poolside的模型工厂能力。若交易按报道落地，GPU厂商竞争边界将继续上移：不只优化芯片和推理引擎，还要控制模型生产、量化格式与开放模型分发，使软件需求更早地反向定义硬件利用方式。</p>
-
-<h2>信号总览</h2>
-<ul>
-<li><strong>Wan3.0把文档直接转为30秒视频</strong>｜业务/模型信号｜正式上线｜影响视频推理流水线、显存、缓存、存储与异构调度</li>
-<li><strong>Perplexity Computer推动Agent收入快速增长</strong>｜商业/工作负载信号｜媒体披露、产品已上线｜影响多模型路由、会话状态、工具执行与跨云容量</li>
-<li><strong>NVIDIA据报购买Poolside模型工厂能力</strong>｜产业/软件栈信号｜媒体报道、未获官方确认｜影响开放模型生产、NVFP4、端侧部署与软硬件绑定</li>
-</ul>
-<hr>
-
-<h2>01｜Wan3.0从“生成镜头”转向“生成成片”：视频算力将按完整工作流而非单帧组织</h2>
-<h3>① 新变化是什么</h3>
-<p>阿里于2026年8月24日正式上线Wan3.0。它可在一次生成中输出最长30秒的视频，支持480P、720P和1080P，并首次把PPT、PDF、DOC、XLS、网页等文档与文本、图像、音频、视频一起作为输入；单个文档上限为100MB、50页。</p>
-<p>官方API价格为每秒0.05美元（480P）、0.10美元（720P）和0.20美元（1080P），即一次30秒1080P生成标价6美元。模型还支持修改画面、情节与对白，而不必完全重新生成。阿里称其公测后已用于短剧、影视、广告、旅游推广和音乐视频；具体客户规模、实际成功率和基础设施参数没有披露。</p>
-
-<h3>② 为什么发生</h3>
-<p>商业用户需要的不是孤立的数秒镜头，而是能够直接进入广告、培训、短剧和产品介绍流程的完整内容。传统流程要把文档拆成脚本、分镜、素材、配音和后期，再由多种工具反复转换；延长单次生成时间并直接解析办公文档，是为了缩短从企业信息到可发布视频的任务完成时间。</p>
-<p><strong>业务目标由“降低单个镜头的制作成本”上移为“减少完整视频工作流中的人工交接和重做”。</strong>按秒计费也使基础设施收益更直接地与有效成片时长绑定，而不是与Token或单张图像数量绑定。</p>
-
-<h3>③ 改变了什么计算或数据特征</h3>
-<p>30秒连续生成需要在更长时间轴上保持人物、场景、运动、对白和声音一致性，单次任务的状态生命周期、临时激活和输出数据量都会增加。文档输入还引入解析、OCR、表格理解、脚本规划、镜头编排、视频扩散或自回归生成、音频同步和编码等多个阶段。</p>
-<p>请求将由相对同质的GPU Kernel转变为CPU解析、LLM规划、GPU视频生成、音频模型和媒体编解码混合流水线。草稿通常以480P反复迭代，再以1080P完成最终输出，因此同一项目会产生有明显层级的中间状态、参考素材与可复用缓存。</p>
-
-<h3>④ 触碰了哪个技术边界</h3>
-<p><strong>开始失效的假设是：视频生成可以作为无状态、短时、单模型推理请求处理。</strong>更长时长首先触碰显存容量、时序一致性和任务中断后的重算成本；文档到视频则会触碰多阶段调度、对象存储吞吐、媒体缓存和跨模型状态传递。</p>
-<p>官方披露了输出时长、分辨率和价格，但没有公布模型参数、单任务显存、生成时延、GPU类型、并发度、缓存命中或每秒视频能耗。因此，目前能确认的是产品与数据流变化，不能由6美元售价推断实际硬件成本或毛利。</p>
-
-<h3>⑤ 可能催生什么硬件架构、新的技术需要</h3>
-<ul>
-<li><strong>已出现：</strong>多模态输入、30秒单次生成、分辨率分级计费，以及局部修改而非完整重生成。</li>
-<li><strong>高概率方向：</strong>视频推理系统拆成文档解析与规划池、视频生成池、音频池和编码池；调度器按草稿与成片阶段选择不同GPU或ASIC。</li>
-<li><strong>高概率方向：</strong>HBM保存当前时序状态和热参考，主机内存或CXL承载温状态，NVMe与对象存储保存素材、草稿、检查点和成片；DPU承担数据搬运、租户隔离和媒体流处理。</li>
-<li><strong>尚待验证：</strong>跨GPU切分时间轴是否能保持一致性；中间状态能否Checkpoint并恢复；局部编辑节省的算力是否大于缓存和状态管理开销。</li>
-</ul>
-<p><strong>架构师结论：</strong>Wan3.0的架构意义不只是“视频更长”，而是推理单位从单个镜头变成完整内容任务。视频超节点需要按工作流阶段、状态生命周期和最终可用秒数优化，而不是只追求单卡生成FPS。</p>
-<p><strong>建议跟踪：</strong></p>
-<ul>
-<li>30秒1080P的端到端时延、峰值显存和GPU秒数</li>
-<li>一次可用成片所需的平均重试次数与草稿/成片算力比</li>
-<li>局部编辑的状态复用率和跨阶段数据移动量</li>
-</ul>
-<p><strong>来源：</strong><a href="https://www.alibabacloud.com/blog/wan3-0-30-second-ai-video-generation-from-any-input_603452">阿里云Wan3.0规格与价格</a>｜<a href="https://www.reuters.com/business/retail-consumer/alibaba-launches-wan30-ai-video-model-after-10-billion-share-sale-2026-08-24/">Reuters正式上线与应用场景核实</a></p>
-<hr>
-
-<h2>02｜Perplexity Computer推动收入转向Agent：推理容量从API调用变成持续运行的数字工作者</h2>
-<h3>① 新变化是什么</h3>
-<p>Reuters于2026年8月24日转述The Information称，Perplexity年化收入已由年初不足2.5亿美元增长至超过7.5亿美元，其中部分增长来自云端通用Agent Perplexity Computer。该产品面向专业用户执行研究、分析、报告生成和计算机工作流，而不只返回搜索答案。</p>
-<p>报道同时称NVIDIA正在讨论投资Perplexity，新一轮估值可能超过300亿美元；双方没有确认，不能视为已完成融资。可独立确认的是，Perplexity此前签署了为期三年、总额7.5亿美元的Azure协议，通过Microsoft Foundry调用OpenAI、Anthropic和xAI等模型，同时仍保留AWS作为重要基础设施来源。</p>
-
-<h3>② 为什么发生</h3>
-<p>搜索和聊天订阅的收入上限较低，而能够完成研究、表格、报告和跨应用操作的Agent，可以按使用量或完成任务收费，并嵌入企业工作流。客户支付的对象由“一次回答”变成节省的专业人员时间和完成的业务结果。</p>
-<p><strong>Perplexity的收入信号说明Agent商业化开始从试用进入可观规模，但公开数字仍来自媒体引述，盈利能力未得到验证。</strong>年化收入增长并不意味着推理毛利同步改善，因为每个Agent任务会调用多个模型、工具和外部服务。</p>
-
-<h3>③ 改变了什么计算或数据特征</h3>
-<p>Agent任务持续时间更长，包含检索、规划、浏览器或桌面操作、代码执行、模型复核和结果整理。一次用户请求可能拆成大量串行和并行子调用，形成突发Prefill、低Batch Decode、工具等待和多次状态恢复。</p>
-<p>Perplexity跨AWS与Azure、并可调用多家模型，意味着负载调度不只选择空闲GPU，还要考虑模型能力、价格、区域、数据驻留、缓存位置和供应商限流。长任务必须保存计划、工具结果、权限和可重放日志；等待外部工具时如果继续占用GPU，会明显降低利用率。</p>
-
-<h3>④ 触碰了哪个技术边界</h3>
-<p><strong>开始失效的假设是：推理平台可以用独立、无状态、持续占用加速器的API请求来代表Agent负载。</strong>新的瓶颈首先是控制面和状态管理，其次才是峰值FLOPS：任务暂停、迁移、恢复、取消与重试必须避免重复付费和重新计算长上下文。</p>
-<p>7.5亿美元Azure合同证明Perplexity需要多云容量，但没有披露GPU型号、模型调用比例、Token规模、缓存命中率或任务P99。超过7.5亿美元的年化收入和NVIDIA投资均属于报道，仍需公司财务披露验证。</p>
-
-<h3>⑤ 可能催生什么硬件架构、新的技术需要</h3>
-<ul>
-<li><strong>已出现：</strong>跨模型路由、Azure Foundry多模型调用、Microsoft Teams内的通用数字工作者，以及AWS与Azure并存。</li>
-<li><strong>高概率方向：</strong>Agent基础设施形成路由与安全控制面、Prefill/Decode计算池、工具执行池和持久状态池；GPU只在有计算时被短时分配。</li>
-<li><strong>高概率方向：</strong>CPU/DPU承担会话编排、身份与网络隔离；KV、Prompt、工具结果和执行日志按生命周期分层到HBM、DRAM/CXL与Flash。</li>
-<li><strong>尚待验证：</strong>跨云迁移能否保留缓存；多模型路由节省的价格是否覆盖额外网络和状态复制；任务级计费能否形成稳定毛利。</li>
-</ul>
-<p><strong>架构师结论：</strong>Agent收入增长把“持续工作者”变成新的容量单位。未来推理超节点的有效产出应按成功任务/小时计算，并扣除工具等待、跨云搬移、重试和缓存丢失，而不是只统计Token/s。</p>
-<p><strong>建议跟踪：</strong></p>
-<ul>
-<li>单个成功任务的模型调用数、Token、持续时间和毛利</li>
-<li>工具等待期间的GPU占用率及状态恢复P99</li>
-<li>AWS/Azure流量比例、跨云数据量和缓存命中损失</li>
-</ul>
-<p><strong>来源：</strong><a href="https://www.reuters.com/technology/nvidia-discusses-perplexity-investment-30-billion-plus-valuation-information-2026-08-24/">Reuters对收入、融资讨论和Agent业务的报道</a>｜<a href="https://www.reuters.com/business/perplexity-signs-750-million-ai-cloud-deal-with-microsoft-bloomberg-news-reports-2026-01-29/">Reuters对Azure协议的核实</a>｜<a href="https://marketplace.microsoft.com/en-us/product/wa200010619?tab=overview">Microsoft Marketplace产品说明</a></p>
-<hr>
-
-<h2>03｜NVIDIA据报购买Poolside模型工厂：GPU厂商开始控制开放模型的生产与量化路径</h2>
-<h3>① 新变化是什么</h3>
-<p>《华尔街日报》于2026年8月23日报道，NVIDIA拟以60亿美元获得Poolside模型工厂技术的非独占许可，另投资10亿美元，并吸收超过100名员工参与Nemotron开放模型项目。NVIDIA和Poolside尚未发布正式交易公告，因此金额、人员与最终交割均应视为媒体报道。</p>
-<p>可确认的技术基础是：Poolside已发布1180亿参数的Laguna S 2.1，用于长时间Agent编码任务；Hugging Face同时提供原始、FP8、INT4、GGUF和NVIDIA NVFP4等多个Checkpoint。NVIDIA称NVFP4版本可在单台DGX Spark上运行，但未公开完整端到端基准。</p>
-
-<h3>② 为什么发生</h3>
-<p>NVIDIA过去主要从模型规模增长中销售更多加速器，但开放模型正在把价值转移到数据配方、后训练、评测、蒸馏和快速迭代的“模型工厂”。掌握这套生产能力，可以更早把新模型映射到NVFP4、TensorRT和Blackwell内存层级，并用开放权重推动本地、企业私有和边缘设备需求。</p>
-<p><strong>本简报判断：潜在交易的核心不是购买一款编码模型，而是缩短“新工作负载出现—模型训练完成—硬件优化Checkpoint发布”的闭环。</strong>同时，这也是NVIDIA对中国开放模型快速迭代和云商自研ASIC的一种软件层回应。</p>
-
-<h3>③ 改变了什么计算或数据特征</h3>
-<p>模型工厂会持续生成基础模型、任务模型、蒸馏模型和多精度Checkpoint，使生产集群同时承担大规模训练、后训练、合成数据、评测与量化校准。下游则出现同一模型在数据中心GPU、DGX Spark和边缘设备上的多种执行形态。</p>
-<p>Laguna S 2.1强调数小时长程编码，意味着本地部署也需要百万Token级上下文管理、持续工具执行和Checkpoint，而不只是离线短Prompt。多格式权重会提高存储、分发、版本治理和Kernel覆盖复杂度。</p>
-
-<h3>④ 触碰了哪个技术边界</h3>
-<p><strong>开始失效的假设是：硬件厂商只需提供通用编译器和算子库，模型实验室会独立完成模型设计与发布。</strong>当模型结构、稀疏度、量化格式和推理引擎共同决定实际Token/W时，模型与硬件分离会拉长优化周期。</p>
-<p>但60亿美元许可和10亿美元投资尚未获得官方确认；NVFP4“单台DGX Spark运行”也不等于能够以企业可接受的P99完成长程Agent任务。仍需验证上下文长度、吞吐、功耗、质量损失和工具执行条件。</p>
-
-<h3>⑤ 可能催生什么硬件架构、新的技术需要</h3>
-<ul>
-<li><strong>已出现：</strong>同一开放模型的FP8、NVFP4、INT4和GGUF发行，以及DGX Spark本地推理路径。</li>
-<li><strong>高概率方向：</strong>NVIDIA把模型工厂、合成数据、评测、量化和部署Checkpoint作为硬件平台共同交付；数据中心模型与本地模型共享权重谱系和遥测。</li>
-<li><strong>高概率方向：</strong>超节点增加面向连续后训练与量化的异构分区，权重仓库和模型注册表成为与GPU Fabric同等重要的基础设施。</li>
-<li><strong>尚待验证：</strong>开放模型是否会保持硬件中立；NVFP4优化会否形成新的软件锁定；模型工厂收益能否覆盖巨额许可成本。</li>
-</ul>
-<p><strong>架构师结论：</strong>如果交易落地，NVIDIA的系统边界将从芯片、整柜和数据中心继续上移到模型生产。未来硬件竞争可能围绕“每月能为特定平台交付多少个可用、可量化、可部署的模型版本”展开。</p>
-<p><strong>建议跟踪：</strong></p>
-<ul>
-<li>NVIDIA或Poolside的正式交易公告与许可范围</li>
-<li>Laguna S 2.1在DGX Spark上的上下文、Token/s、功耗和任务成功率</li>
-<li>NVFP4相对FP8/INT4的质量损失与显存节省</li>
-</ul>
-<p><strong>来源：</strong><a href="https://www.wsj.com/tech/ai/nvidia-is-spending-6-billion-to-build-a-powerful-u-s-alternative-to-chinese-ai-c51c38cc">《华尔街日报》交易报道</a>｜<a href="https://blogs.nvidia.com/blog/local-ai-open-source-models-agents-nemotron/">NVIDIA对Laguna S 2.1与NVFP4部署的说明</a>｜<a href="https://huggingface.co/collections/poolside/laguna-s-21">Poolside官方Hugging Face模型集合</a></p>
-
-<h2>今日架构主线</h2>
-<p><strong>生成式AI的计量单位正在从Token、图像和短视频片段，上移到完整内容与持续任务。</strong>Wan3.0把企业文档直接变为成片；Perplexity Computer把一次提问变为跨模型、跨工具的数字工作；NVIDIA则据报把投资对象从模型本身上移到能够持续生产模型的工厂。</p>
-<p>这会把基础设施拆成三个相互配合的层次：</p>
-<ul>
-<li><strong>任务控制层：</strong>理解用户目标、拆解工作流、管理权限和成功标准；</li>
-<li><strong>状态与数据层：</strong>保存KV、参考素材、工具结果、视频中间状态、权重和可重放日志；</li>
-<li><strong>异构执行层：</strong>按阶段选择CPU、GPU、视频/音频加速器、编解码器和不同云资源。</li>
-</ul>
-<p>因此，超节点的评价指标需要由峰值Token/s扩展到<strong>成功任务/小时、可用视频秒/美元、任务级P99、状态复用率和模型版本交付周期</strong>。如果仍把长程Agent和视频工作流当成普通无状态推理，请求等待、重算和数据移动会吃掉大部分硬件收益。</p>
-
-<h2>未发现可信新增</h2>
-<p>本期已检查SemiAnalysis、独立超节点新品、NPO/CPO/OCS及相关光互联，以及240kW以上机柜液冷和供电专题。</p>
-<ul>
-<li>SemiAnalysis自8月21日开放模型分析后未发现新文章。</li>
-<li>未发现新的独立超节点整机发布。</li>
-<li>未发现可信的CPO、NPO或OCS量产规格更新。</li>
-<li>未发现240kW以上机柜新的供回水温、流量、母排或可靠性工程参数。</li>
-</ul>
-<p>本期三条信号均位于业务、模型和软件栈上游；其硬件方向属于因果推演，未将推测写成已交付产品。</p>
-      ]]></description>
-    </item>
 
 
 
