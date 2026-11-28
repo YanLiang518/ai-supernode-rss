@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年11月29日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}h1,h2,h3{line-height:1.35}section{margin:2rem 0}a{overflow-wrap:anywhere}ul{padding-left:1.4rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}@media(max-width:640px){body{padding:16px}h1{font-size:1.7rem}}</style></head><body><article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年11月29日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-11-28 05:00—2026-11-29 05:00。过去24小时未检出足以单独改变系统架构基线的官方新品；本期不凑数，回溯SC26会后Proceedings，收录2项此前90期未完整分析、且会直接改变训练可靠性与长上下文推理硬件配置方法的论文证据。</p>
+<p><strong>本期判断：</strong>第一，万卡训练的可靠性不能只统计“GPU是否掉卡”，永久性数据通路缺陷可能持续污染梯度而不触发显式错误；第二，长序列投机解码不再只是增加一台draft模型，收益取决于KV驻留、验证拓扑与序列位置。两者都要求硬件从单纯提供峰值性能，转向暴露可观测、可隔离、可恢复的运行时状态。</p>
+<p><strong>证据口径：</strong>两项均为SC26同行评审论文。LLM-PRISM是RTL级故障模拟与Megatron-LM随机注入结合的7,664次训练实验，不是生产GPU现场失效率统计；DiffSpec是在4张NVIDIA H100、最长128K序列上的论文实验，最高倍率不能外推到任意模型、质量门槛或集群拓扑。</p>
+</header>
+
+<section>
+<h2>一、本期2项架构相关发现</h2>
+
+<h3>1. LLM-PRISM：GPU永久故障可能不掉卡，却在低精度训练中静默放大为模型发散</h3>
+<p><strong>发生/发布日期：</strong>2026-11-19（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审、硬件RTL故障模型加训练注入实验</p>
+<p><strong>业务变化：</strong>随着训练集群规模、运行时长和芯片利用率增长，制造逃逸缺陷与硅老化不再只表现为可被调度器看到的ECC告警或设备掉线。LLM-PRISM将RTL级GPU故障模拟与Megatron-LM中的随机注入引擎结合，在FP16、BF16和FP8三种数值格式下完成7,664次训练运行。论文结论是：LLM训练可以容忍低频故障，但影响高度不均；关键数据通路和特定精度格式在中等故障率下就可能造成灾难性发散。</p>
+<p><strong>为什么发生：</strong>梯度、参数和优化器状态会在数十亿次运算及多轮collective中重复使用。一处没有被检测到的永久性计算或数据通路错误，不一定立即产生NaN或进程崩溃，却可能持续偏置梯度，并通过数据并行同步扩散到所有副本。FP8等低精度格式的动态范围、舍入与缩放策略不同，也使相同bit或通路故障的后果不再等价。</p>
+<p><strong>计算/数据特征：</strong>这是“低幅度、持续、跨step累积”的错误，而不是单次显式故障。其危险程度同时取决于故障所在单元、注入频率、数值格式、训练阶段以及是否进入会被全局同步的状态。只检查链路CRC、HBM ECC和CUDA返回码，不能证明模型状态没有被污染。</p>
+<p><strong>触碰的技术边界：</strong>“只要GPU没有掉卡、ECC没有超过阈值，训练结果就可信”的假设开始失效。传统RAS更擅长检测硬错误和可纠正存储错误，但论文揭示的关键问题是计算数据通路中的静默错误。Checkpoint也不是天然安全网：若损坏在保存前已进入模型状态，最新Checkpoint可能同样被污染。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）不同通路与精度的故障敏感性高度不均；（高概率推断）GPU需要在Tensor Core、累加器、缩放单元与片上数据通路增加更细粒度奇偶校验、冗余计算或结果抽检；训练框架需要用loss/gradient分布、跨副本一致性和周期性golden-step验证联合检测。调度器应支持按可疑GPU隔离、回放最近step及回退到已验证Checkpoint，而不是只重启进程。未来可靠性指标应从“卡小时故障率”扩展到“每有效训练step的未检出错误概率”。</p>
+<p><strong>采购与验证问题：</strong>要求区分HBM、互联、Tensor Core与控制通路的SDC覆盖率；在FP8/BF16训练中做故障注入，测检测延迟、误报率、受污染step数量和恢复开销；Checkpoint应记录硬件健康证据与验证状态，避免回退到已污染副本。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap134.html">SC26 Proceedings：LLM-PRISM</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap134&amp;sess=sess228">SC26现场议程（2026-11-19）</a></p>
+
+<h3>2. DiffSpec：128K长序列把投机解码从“多猜几个token”推进到KV驻留与拓扑感知验证</h3>
+<p><strong>发生/发布日期：</strong>2026-11-18（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审、4×H100论文实验</p>
+<p><strong>业务变化：</strong>长上下文Agent、代码生成和研究任务需要持续生成数万token，传统自回归Decode每步都要读取模型权重和不断增长的KV Cache。DiffSpec报告在4张NVIDIA H100、最长128K序列上，相对EAGLE-3、TriForce与MagicDec分别取得最高7.72倍、3.45倍和2.36倍端到端加速。</p>
+<p><strong>为什么发生：</strong>常规投机解码在每一步使用近似一致的draft策略，但长序列后段的错误候选代价更高：被拒绝的draft token不仅浪费计算，还会制造不规则KV访问与验证开销。DiffSpec根据序列位置的收益差异构造draft，使用相关性感知KV选择和自适应draft tree，把更多资源投向高收益区段。</p>
+<p><strong>计算/数据特征：</strong>系统侧同时采用复用感知KV驻留与拓扑感知的融合验证。由此，投机解码的关键资源不再只是draft模型FLOPS，而是draft/target之间共享或搬运多少KV、哪些候选能在同一GPU或高速互联域内批量验证，以及被拒绝候选造成多少无效HBM流量。序列越长，KV容量和HBM带宽越可能先于算力成为边界。</p>
+<p><strong>触碰的技术边界：</strong>“投机解码只需给主模型配一个更小draft模型”的简化假设失效。最高7.72倍依赖模型、序列、接受率、基线实现与质量约束；4张H100结果不能说明跨机架部署仍能维持倍率。如果KV迁移经过Scale-Out网络，网络延迟和带宽可能抵消省下的target计算；如果draft tree扩大过快，也会增加显存容量和验证浪费。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）位置差异化投机、KV选择和融合验证在论文平台上显著加速长序列；（高概率推断）推理节点需要为draft与target提供可共享或低复制的KV内存域，优先在NVLink/PCIe或其他Scale-Up域内完成验证。HBM容量、内存带宽和GPU间状态传输应作为投机解码硬件规格的一部分；调度器还要按序列位置、接受率和KV驻留位置决定draft宽度，而不是全程固定。</p>
+<p><strong>采购与验证问题：</strong>必须在相同模型质量、相同输出长度和相同SLO下复测；分别记录接受率、draft/target算力、KV峰值、HBM读取量、GPU间传输量、P50/P99及每token能耗，并增加单机、Scale-Up域和跨机架三种拓扑对比。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap547.html">SC26 Proceedings：DiffSpec</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap547&amp;sess=sess230">SC26现场议程（2026-11-18）</a></p>
+</section>
+
+<section>
+<h2>二、今日架构主线</h2>
+<p><strong>AI系统正在把“正确性状态”和“推理中间状态”一起推入硬件控制面。</strong></p>
+<ul>
+<li>训练侧，只有loss下降并不能证明计算没有受到静默永久故障污染；硬件健康、数值格式和Checkpoint可信度必须关联。</li>
+<li>推理侧，只有draft模型速度快也不能保证长序列收益；KV驻留、候选接受率和验证拓扑决定真实加速。</li>
+<li>共同变化是：GPU、内存、互联和调度器需要共享更细粒度状态，支持异常隔离、状态回放和拓扑感知放置。</li>
+</ul>
+<p>因此，下一代超节点的评价不能只看峰值FLOPS和链路带宽，还应加入<strong>未检出错误概率、受污染状态范围、可验证Checkpoint恢复时间、每个被接受token的KV字节与互联字节</strong>。</p>
+</section>
+
+<section>
+<h2>三、会议雷达｜本周官网系统检查</h2>
+<ul>
+<li><strong>GTC Washington, D.C.（会前）：</strong>工作坊于2026-11-30开始，会议与展览为12-01至03。基础设施议程已明确出现“百万GPU AI Factory网络”“固定功率预算下的MaxLPS”“电网感知DSX Flex”“45°C液冷”和CPO可靠性等场次。它们目前只是议程目标；会中需要记录GPU域规模、网络层级、功率斜率、冷却入口条件及CPO故障/维修的原始数字，不能把“million-GPU”标题当作已部署单一Scale-Up域。来源：<a href="https://www.nvidia.com/gtc/dc/session-catalog/?keyThemes=Infrastructure">官方基础设施议程</a>。</li>
+<li><strong>AWS re:Invent（会前）：</strong>2026-11-30至12-04。继续核查Trainium/Inferentia、EFA/以太网、P/D分离、分布式KV缓存、存储和Agent执行环境；只有产品规格、正式可购边界或真实客户量化结果进入正文。来源：<a href="https://reinvent.awsevents.com/">大会官网</a>。</li>
+<li><strong>OCP液冷研讨会（会前）：</strong>2026-12-03将讨论45°C温水、微通道冷板、冷却液颗粒、腐蚀、生物污染、过滤和采样。会后重点寻找粒径/颗粒计数、压降、材料兼容性、寿命与维护周期；没有量化阈值则只保留雷达。来源：<a href="https://www.opencompute.org/events/ocp-educational-webinar/ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/">OCP官方页面</a>。</li>
+<li><strong>DesignCon 2027（会前）：</strong>2027-02-02至04，技术范围包含224/448Gb/s、PCIe 5/6/7、AI Scale-Up光互联、CPX/XPO/NPO/CPO和端到端电光协同仿真。当前仍是会议主题范围，后续只依据具体论文、测量方法和互操作结果调整技术基线。来源：<a href="https://www.designcon.com/education/education-overview/">官方技术议题</a>。</li>
+<li><strong>OCP 2026会后：</strong>本轮未发现新的Scale-Up 128/512/1000+无阻塞拓扑、NPO量产FRU/MTTR、224G/448G或800VDC量化原始证据；不重复收录既有厂商演示。</li>
+<li><strong>云栖2026会后：</strong>未发现阿里云新增正式规格、PPT或录播补充AL144/AL64、SNPO/ALink的GPU—交换拓扑、HBD规模、单卡Scale-Up带宽、光源位置、液冷或供电参数。过期展台资料仍只作为历史待确认项。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>可达、XML标签结构有效、RSS 2.0、<code>ttl=15</code>；写入前含90期，最新为2026-11-28，归档可达，未超过36小时阈值。</li>
+<li><strong>tech-alert-feed.xml：</strong>可达且XML有效，最新为2026-10-27，归档可达。该Feed属于条件预警，长时间无新item本身不能证明任务故障；本轮未能取得任务运行状态。</li>
+<li><strong>competitor-cost-feed.xml：</strong>可达且XML有效，最新为2026-11-16，归档可达；相对每周周期已超过“周期+36小时”，存在未运行或未发布疑点，但本轮无法取得任务状态，不能区分调度暂停、执行未发布或GitHub失败。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>可达且XML有效，最新为2026-11-21，归档可达；2026-11-28周期后尚未超过36小时宽限，暂不判异常。本轮未能取得任务状态。</li>
+<li><strong>ai-memory-feed.xml：</strong>可达且XML有效，最新为2026-11-20，归档可达；截至本期已到下一周期+36小时边界。上一轮可访问的任务记录显示2026-11-27确实运行、但结果明确称未完成Notion新增与RSS发布；本轮状态接口未返回记录。</li>
+</ul>
+<p><strong>系统告警：</strong>竞品成本周报已超过周期+36小时仍无新item；AI Memory周报上一周期运行但发布流程未完成。当前公开RSS文件和归档均可达，故不能把两项疑点直接归因于GitHub不可用或Follow缓存。这里只读报告，不自动修改其他任务。</p>
+</section>
+
+<footer>
+<p><strong>发布说明：</strong>仅使用公开来源；论文实验、会议议程和本简报推断已分别标注，未使用任何用户、公司或客户非公开信息。</p>
+</footer>
+</article></body></html>
