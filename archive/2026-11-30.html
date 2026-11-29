@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年11月30日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}h1,h2,h3{line-height:1.35}section{margin:2rem 0}a{overflow-wrap:anywhere}ul{padding-left:1.4rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}@media(max-width:640px){body{padding:16px}h1{font-size:1.7rem}}</style></head><body><article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年11月30日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-11-29 05:00—2026-11-30 05:00。过去24小时未检出足以单独改变系统架构基线的新产品公告；本期不凑数，回溯SC26会后Proceedings，选择2项此前90期未完整分析、且分别触及Scale-Up微秒级通信与CXL分层内存边界的论文证据。</p>
+<p><strong>本期判断：</strong>AI系统的互联和内存都开始从“峰值容量”转向“控制路径效率”。长上下文Decode中的小collective即使占用带宽不高，也会逐token累积微秒级延迟；CXL即使提供更大容量，如果页热度识别、扫描和迁移粒度不匹配，仍会被软件管理开销抵消。下一代超节点必须分别为低延迟同步路径和可观测的分层内存路径设计硬件。</p>
+<p><strong>证据口径：</strong>两项均为SC26同行评审论文。collective结果限定于论文的Scale-Up网络与NCCL设备端实现；TPage的3.6倍为相对Transparent Page Placement的论文平台结果。公开摘要不足以证明跨GPU、跨CXL设备或生产混合负载可获得相同收益。</p>
+</header>
+
+<section>
+<h2>一、本期2项架构相关发现</h2>
+
+<h3>1. 小消息collective逼近硬件光速下界：长上下文Decode开始由微秒级同步而非峰值带宽决定</h3>
+<p><strong>发生/发布日期：</strong>2026-11-18（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审，Best Paper/Best Student Paper Finalist</p>
+<p><strong>业务变化：</strong>传统训练collective常以大消息带宽为主要优化目标；长上下文LLM推理却在每个token生成路径中反复执行小规模collective。论文《Every Microsecond Matters》研究Scale-Up网络内GPU collective的硬件Speed-of-Light（SoL）下界，通过无barrier同步、对称内存和multicast，并基于NCCL设备端API构建新的对称collective。其microbenchmark报告时延进入实测SoL下界的10%以内，应用集成结果降低inter-token latency并提高LLM推理吞吐，同时也加速cuSOLVERMp。</p>
+<p><strong>为什么发生：</strong>Decode阶段每一步的矩阵计算量较小，但tensor parallel或其他模型并行仍需交换部分结果。一次collective只多几微秒，在单token上看似不大；当输出扩展到数千或数万token，这些串行关键路径会持续累加。传统host launch、全局barrier、控制消息和多次kernel切换所占比例随消息变小而快速上升。</p>
+<p><strong>计算/数据特征：</strong>这一负载并不需要长期占满链路，而是需要大量小消息以极低启动开销完成。对称内存让各GPU以一致地址关系访问通信buffer，multicast减少重复发送，无barrier路径则避免所有rank先进入统一同步点。性能指标由GB/s转向“每次collective启动、同步、转发与完成需要多少微秒”。</p>
+<p><strong>触碰的技术边界：</strong>“只要Scale-Up链路总带宽足够，推理通信就不会成为瓶颈”的假设失效。带宽相同的两种拓扑，可能因交换hop、协议状态、软件barrier和内存可见性不同而呈现完全不同的inter-token latency。论文的“10%以内”是相对其平台实测SoL下界，而非绝对零延迟；跨机架Scale-Out、拥塞和多租户条件不在这一结论中。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）无barrier、对称内存和multicast能把论文平台的collective压近硬件下界；（高概率推断）推理Scale-Up域需要独立考核小消息P50/P99、最少hop和设备端发起能力，交换芯片应提供低开销multicast与可预测仲裁。GPU/NIC/交换机之间还需更直接的doorbell、内存注册和完成通知路径。对128/512卡域，不能只用聚合Tb/s比较铜、NPO或其他互联，还要测不同并发下每token关键collective的尾时延。</p>
+<p><strong>采购与验证问题：</strong>要求提供8B—128B小消息的单次collective P50/P99、hop数量、barrier和kernel-launch占比；分别测试空载、混跑与链路降级。将通信结果代入真实模型，测每token时延、输出长度放大效应和每瓦有效token，而不是只引用峰值链路带宽。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap670.html">SC26 Proceedings：Every Microsecond Matters</a>｜<a href="https://sc26.conference-program.com/presentation/?id=pap670&amp;sess=sess195">SC26现场议程（2026-11-18）</a></p>
+
+<h3>2. TPage：CXL容量扩展的瓶颈不只是远端时延，而是4KB/2MB页粒度与迁移控制</h3>
+<p><strong>发生/发布日期：</strong>2026-11-19（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审、CXL分层内存论文实验</p>
+<p><strong>业务变化：</strong>模型参数、KV Cache、Embedding和数据预处理状态持续扩大，使主机DRAM与CXL扩展内存成为HBM之外的重要容量层。TPage指出，4KB页虽然节省空间，却带来高迁移时延和页表扫描开销；2MB Transparent Huge Page迁移效率更高，却可能因页内利用率不足造成显著内存膨胀。论文通过PMU辅助的内存压力监测、两阶段页表扫描、混合页热度跟踪和huge-page-aware放置，相对Transparent Page Placement报告最高3.6倍性能提升。</p>
+<p><strong>为什么发生：</strong>AI数据结构并非整齐地以2MB为单位变热。KV块、Embedding行、CPU预处理buffer和模型状态可能只让大页的一小部分处于热点。如果全部按2MB迁移，会放大CXL与DRAM之间的数据量并浪费本地容量；全部按4KB管理，又会产生大量扫描、TLB和迁移控制开销。</p>
+<p><strong>计算/数据特征：</strong>分层内存控制需要同时观察访问热度、节点间压力不均和页内有效利用率。TPage不是固定选择4KB或2MB，而是用混合粒度及主动迁移缓解访问压力。由此，关键指标不再只是CXL链路GB/s与远端访问ns，而是每次迁移搬运多少无效字节、扫描多少页表、热点识别需要多久，以及迁移后数据能保持热多久。</p>
+<p><strong>触碰的技术边界：</strong>“把CXL内存暴露为更慢但更大的DRAM，操作系统会自动处理”的假设失效。若热点生命周期短于扫描和迁移周期，搬运完成时工作集已经变化；若频繁拆分或合并大页，又会冲击TLB、页表和内存碎片。论文3.6倍是相对特定TPP基线和负载的结果，不能直接外推为LLM推理或所有CXL设备收益。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）PMU辅助监测和混合页放置在论文平台上显著优于基线；（高概率推断）CPU、CXL控制器和OS需要暴露更细粒度访问计数、节点压力和迁移队列，页迁移引擎可支持4KB聚合与2MB拆分。AI运行时应将KV、权重、Checkpoint和临时buffer标注为不同生命周期类别，让内核不再只靠通用LRU推断。DPU或内存控制器可承担遥测、限速与后台搬运，但必须避免与GPU数据通路争用PCIe/CXL带宽。</p>
+<p><strong>采购与验证问题：</strong>在真实AI trace下测4KB/2MB命中率、页内有效利用率、迁移字节放大、扫描CPU开销、CXL链路占用、TLB miss和P99；分别验证稳定热点、快速漂移KV和Checkpoint突发。采购比较应报告“每增加1TB可用容量对应的性能损失与迁移功耗”，而不只报告设备容量。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap550.html">SC26 Proceedings：TPage</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap550&amp;sess=sess232">SC26现场议程（2026-11-19）</a></p>
+</section>
+
+<section>
+<h2>二、今日架构主线</h2>
+<p><strong>峰值带宽和峰值容量都不足以描述AI系统，控制路径正在成为新瓶颈。</strong></p>
+<ul>
+<li>Scale-Up互联需要把小消息启动、同步、multicast和完成通知纳入硬件指标；</li>
+<li>CXL分层内存需要把页热度、迁移粒度、页内利用率与链路争用纳入容量指标；</li>
+<li>共同要求是硬件向运行时暴露更细粒度遥测，并允许软件在微秒到秒级不同时间尺度做决策。</li>
+</ul>
+<p>对于超节点方案，建议在现有带宽、BOM与功耗矩阵之外新增两组指标：<strong>小消息collective P99/每token通信时间</strong>，以及<strong>分层内存迁移放大/每TB有效容量性能损失</strong>。</p>
+</section>
+
+<section>
+<h2>三、会议雷达</h2>
+<ul>
+<li><strong>GTC Washington, D.C.（会前/开场）：</strong>2026-11-30为workshop日，12-01至03为会议与展览。重点场次包含百万GPU AI Factory网络、MaxLPS固定功率预算优化、DSX Flex电网感知调度、45°C液冷和CPO。会中只采信原始规格、测量条件与部署数据；“million-GPU”不视为单一Scale-Up域规模。来源：<a href="https://www.nvidia.com/gtc/dc/session-catalog/?keyThemes=Infrastructure">官方基础设施议程</a>。</li>
+<li><strong>AWS re:Invent（会前/开场）：</strong>2026-11-30至12-04。重点检查Trainium/Inferentia、EFA、分布式KV缓存、存储和Agent执行环境是否出现正式可购规格或真实客户数据。来源：<a href="https://reinvent.awsevents.com/">大会官网</a>。</li>
+<li><strong>OCP液冷研讨会（会前）：</strong>2026-12-03，议题包括45°C温水、微通道、颗粒污染、腐蚀、过滤和采样；会后只有出现粒径、颗粒计数、压降、寿命或维护阈值才进入主文。来源：<a href="https://www.opencompute.org/events/ocp-educational-webinar/ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/">OCP官方页面</a>。</li>
+<li><strong>OCP 2026会后补扫：</strong>未发现新的Scale-Up 128/512/1000+无阻塞拓扑、NPO量产FRU/MTTR、224G/448G或800VDC量化证据。</li>
+<li><strong>云栖2026会后：</strong>未发现新的阿里云正式资料补充AL144/AL64、SNPO/ALink的GPU—交换拓扑、HBD规模、单卡带宽、光源位置、液冷或供电参数；过期展台信息不作为今日动态。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>可达、RSS 2.0结构有效、<code>ttl=15</code>；写入前含90期，最新为2026-11-29，归档可达。</li>
+<li><strong>tech-alert-feed.xml：</strong>可达且XML有效，最新为2026-10-27，归档可达；条件预警无新item不能单独判为故障，本轮未取得任务状态。</li>
+<li><strong>competitor-cost-feed.xml：</strong>可达且XML有效，最新仍为2026-11-16，归档可达。按既有周一04:00周期，截至本期05:00未见2026-11-30新item；且上一周期已缺失，存在任务未运行或运行未发布疑点。任务状态接口本轮未返回记录，不能断言GitHub失败。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>可达且XML有效，最新为2026-11-21，归档可达；已超过2026-11-28周期+36小时，存在未运行或未发布疑点，本轮无法取得任务状态。</li>
+<li><strong>ai-memory-feed.xml：</strong>可达且XML有效，最新为2026-11-20，归档可达；上一轮可访问记录显示11月27日任务运行但未完成Notion/RSS发布，本轮状态接口未返回记录。</li>
+</ul>
+<p><strong>系统告警：</strong>竞品成本周报本周计划点后仍无新item，且上一周期也未发布；下一代架构专题已超过周期+36小时；AI Memory上一周期运行但交付未完成。五个公开RSS及最新归档均可达，因此不能把这些疑点直接归因于GitHub或Follow缓存。这里只读报告，不修改其他任务。</p>
+</section>
+
+<footer><p><strong>发布说明：</strong>仅使用公开来源；论文实验、会议议程和架构推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
+</article></body></html>
