@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月1日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}h1,h2,h3{line-height:1.35}section{margin:2rem 0}a{overflow-wrap:anywhere}ul{padding-left:1.4rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}@media(max-width:640px){body{padding:16px}h1{font-size:1.7rem}}</style></head><body><article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年12月1日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-11-30 05:00—2026-12-01 05:00；新闻不足时回溯SC26会后资料。过去24小时，AWS re:Invent和NVIDIA GTC Washington仅进入开场或workshop阶段，尚未出现可复核、足以改写架构基线的正式产品规格。本期不把会议预告当新闻，只选2项此前未完整分析的SC26论文证据。</p>
+<p><strong>本期判断：</strong>推理系统正在同时拆分“共享计算”和“租户状态”，以及“逻辑稀疏”和“硬件可执行稀疏”。前者决定多LoRA服务能否兼得高利用率与隔离，后者决定KV Cache压缩能否转化为真实加速；两者共同要求运行时、内存布局和硬件执行单元协同设计。</p>
+<p><strong>证据口径：</strong>两项均来自SC26同行评审Proceedings与官方议程。SwarmLoRA的4.1—4.9倍来自四张NVIDIA L40S、相对ServerlessLLM和ServerlessLoRA的论文实验；HieraSparse的压缩和加速数字来自论文公开摘要。它们不是跨硬件、跨模型或生产SLA的通用保证。</p>
+</header>
+
+<section>
+<h2>一、本期2项架构相关发现</h2>
+
+<h3>1. SwarmLoRA：十万级适配器把推理拆成“共享底座投影”与“隔离租户状态”</h3>
+<p><strong>发生/发布日期：</strong>2026-11-18（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审，Best Paper与Best Student Paper Finalist</p>
+<p><strong>业务变化：</strong>公开LoRA适配器数量已超过10万，企业还会为客户、任务和版本持续生成私有适配器。传统“每个适配器一套完整服务”保持隔离却重复加载基础模型；把多个适配器合并到同一进程又会扩大故障与数据泄漏半径。SwarmLoRA采用解耦的serverless架构：持久化aggregator将多个请求的基础模型投影合批一次执行，隔离worker只保留各自适配器权重和KV Cache。论文在四张L40S上相对ServerlessLLM与ServerlessLoRA报告4.1—4.9倍吞吐提升，并声明恶意适配器无法跨租户泄漏。</p>
+<p><strong>为什么发生：</strong>LoRA只修改少量低秩矩阵，绝大部分基础模型计算在租户之间相同。若每个租户独立执行基础投影，GPU算力、显存和冷启动都会重复消耗；若所有租户共享同一执行上下文，适配器代码、KV状态、调度错误和故障会互相影响。系统真正需要的是“计算共享、状态隔离”，而不是简单的进程合并或完全复制。</p>
+<p><strong>计算/数据特征：</strong>基础权重体积大、复用率高，适合常驻并跨请求形成大批次；LoRA权重小但数量多、到达呈长尾，KV Cache则随会话长度快速增长并具有严格租户归属。数据路径因此变为：aggregator完成共享GEMM后，将中间激活分发给适配器worker，再收集低秩增量。吞吐受共享批次效率、激活传输、worker调度、适配器换入和KV驻留共同约束。</p>
+<p><strong>触碰的技术边界：</strong>单体GPU进程难以同时承担十万级适配器目录、强隔离和高批处理效率；完全serverless又会被底座模型装载、冷启动和小批次低利用率拖累。SwarmLoRA的论文结果证明了这种解耦在其平台上的可行性，但公开摘要没有给出跨节点网络、超长KV、多GPU张量并行、P99尾延迟或故障恢复的完整上界。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）共享aggregator加隔离worker能在四张L40S上显著提高吞吐；（高概率推断）推理集群会形成两类资源池：高算力、高复用的基础模型池，以及面向适配器和KV的弹性状态池。GPU需要更细粒度故障域与显存隔离，NIC/DPU需要低开销激活转发和租户标签，调度器则应同时感知LoRA热度、KV生命周期与共享批次收益。若跨机扩展，Scale-Out网络的尾时延和中间激活带宽将直接决定共享边界能否超出单机。</p>
+<p><strong>验证问题：</strong>要求在真实适配器长尾分布下报告冷启动、P50/P99、每租户KV上限、恶意/崩溃worker隔离、aggregator单点故障和跨节点扩展；同时比较每瓦token与基础模型副本数，而不只看峰值吞吐。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap979.html">SC26 Proceedings：SwarmLoRA</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap979&amp;sess=sess359">SC26现场议程（2026-11-18）</a></p>
+
+<h3>2. HieraSparse：KV Cache稀疏只有变成张量核可执行的半结构化格式，才会兑现为时延收益</h3>
+<p><strong>发生/发布日期：</strong>2026-11-17（SC26现场报告；会后Proceedings本轮补扫）｜<strong>证据等级：</strong>同行评审论文实验</p>
+<p><strong>业务变化：</strong>长上下文和Agent工作流让Prefill与Decode都面临注意力计算及KV容量压力。许多KV剪枝方法能减少逻辑token数，却因不规则索引、聚集读取和低GPU占用，未必降低实际时延。HieraSparse把KV Cache组织成分层的半结构化稀疏格式，并设计使用GPU Sparse Tensor Cores的加速kernel，使稀疏既压缩容量又进入硬件快路径。</p>
+<p><strong>为什么发生：</strong>Decode阶段通常受KV读取和小矩阵计算限制，非结构化稀疏会增加索引与访存开销；Prefill阶段并行度更高，若剪枝格式不能映射到矩阵单元，节省的乘加会被数据重排抵消。系统必须在注意力质量、保留token层级、内存布局和张量核支持之间共同选择，而不是仅追求理论稀疏率。</p>
+<p><strong>计算/数据特征：</strong>论文使用层次化设计提供质量—稀疏度折中，并将半结构化KV剪枝同时扩展到Prefill和Decode。相同稀疏度下，相对使用非结构化稀疏的Decode方法，公开摘要报告1.2倍KV压缩比和4.57倍attention加速；最高稀疏度下Prefill attention最高1.85倍加速；以简单幅值剪枝评估时，在“无显著质量下降”的论文设置中获得1.37倍Prefill和1.77倍Decode加速。</p>
+<p><strong>触碰的技术边界：</strong>“KV少存多少，就能等比例快多少”的假设失效。硬件支持的稀疏粒度、元数据开销、token选择与重排、不同head的稀疏分布，以及Prefill/Decode批次形态都会决定最终收益。论文摘要没有公开所有模型、上下文长度、质量指标和端到端token吞吐细节，因此4.57倍不能外推为整个推理服务的加速比。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证）半结构化KV配合专用kernel可将稀疏转化为Sparse Tensor Core收益；（高概率推断）未来GPU需要把注意力稀疏模式、元数据解码和KV gather更直接地纳入硬件，内存控制器与运行时应支持按head/层级压缩和连续化。推理框架还需在Prefill与Decode之间共享稀疏元数据，避免重复选择和重排；外置KV或CXL层若引入额外随机访问，则应优先传输结构化块而非零散token。</p>
+<p><strong>验证问题：</strong>分别报告attention kernel、端到端token/s、TTFT、TPOT、KV容量、质量损失和元数据开销；覆盖不同模型、128K及以上上下文、batch、Speculative Decode和连续批处理，并确认稀疏张量核利用率及不支持该格式时的回退成本。</p>
+<p><strong>原始来源：</strong><a href="https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap262.html">SC26 Proceedings：HieraSparse</a>｜<a href="https://test.sc26.conference-program.com/presentation/?id=pap262&amp;sess=sess204">SC26现场议程（2026-11-17）</a></p>
+</section>
+
+<section>
+<h2>二、今日架构主线</h2>
+<p><strong>推理效率的下一阶段，不是单纯堆更多GPU，而是让共享边界和硬件可执行格式对齐。</strong></p>
+<ul>
+<li>SwarmLoRA把基础模型公共计算与租户私有LoRA/KV分离，要求计算池、状态池和安全域协同调度；</li>
+<li>HieraSparse把逻辑KV压缩变成张量核可执行的半结构化块，要求算法稀疏、内存布局和kernel协同；</li>
+<li>共同的采购指标应从峰值FLOPS扩展到共享计算复用率、租户状态隔离成本、KV有效容量和端到端P99。</li>
+</ul>
+</section>
+
+<section>
+<h2>三、会议雷达</h2>
+<ul>
+<li><strong>AWS re:Invent（会中）：</strong>2026-11-30至12-04。当前观察窗内官网仍主要是开场与议程，CEO keynote在当地11月30日晚，晚于本期截点；尚无可复核的新架构规格进入正文。后续重点核对Trainium/Inferentia、EFA、分布式KV、存储与Agent执行环境的正式可购规格。来源：<a href="https://reinvent.awsevents.com/">大会官网</a>、<a href="https://reinvent.awsevents.com/keynotes/">官方Keynotes</a>。</li>
+<li><strong>NVIDIA GTC Washington, D.C.（会中）：</strong>2026-11-30为workshop日，12-01至03进入完整会议。滚动报道截至本期主要覆盖开场；后续只采信演讲PPT、录播或产品页中的测量条件与部署数据。来源：<a href="https://www.nvidia.com/gtc/dc/">大会官网</a>、<a href="https://www.nvidia.com/gtc/dc/session-catalog/?keyThemes=Infrastructure">基础设施议程</a>。</li>
+<li><strong>OCP液冷研讨会（会前）：</strong>2026-12-03将讨论PG25/水基冷却液、过滤等级、采样周期、浸润材料兼容性和45°C温水微通道可靠性。会后若公开粒径、颗粒计数、压降、腐蚀、寿命或维护阈值，再纳入主文。来源：<a href="https://www.opencompute.org/events/ocp-educational-webinar/ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/">OCP官方页面</a>。</li>
+<li><strong>DesignCon 2027（会前）：</strong>2027-02-02至04，位于未来90天窗口。重点跟踪224G/448G SerDes、连接器/背板损耗、CPO/NPO测试与电源完整性；当前未发现足以进入主文的新量化议程变更。来源：<a href="https://www.designcon.com/">大会官网</a>。</li>
+<li><strong>OCP 2026与云栖2026会后：</strong>本轮未发现新的Scale-Up 128/512/1000+无阻塞负载边界、NPO量产FRU/MTTR/全生命周期成本、224G/448G或800VDC量化证据；也未发现阿里云正式资料补充AL144/AL64、SNPO/ALink的GPU—交换拓扑、HBD、单卡带宽、光源、液冷或供电参数。过期议程与展台标语不作为今日动态。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>写入前可达、XML结构有效、RSS 2.0、<code>ttl=15</code>，含90期，最新为2026-11-30；对应归档可达。</li>
+<li><strong>tech-alert-feed.xml：</strong>可达且XML有效，最新为2026-10-27，归档可达。该Feed为条件预警，无新item不能单独判定故障；本轮无法取得任务运行状态。</li>
+<li><strong>competitor-cost-feed.xml：</strong>可达且XML有效，最新为2026-11-16，归档可达。按既有周报节奏，已连续两个计划周期未见新item，存在未运行或运行未发布疑点；不能据此断言GitHub失败。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>可达且XML有效，最新为2026-11-21，归档可达；已超过下一周期加36小时，存在未运行或未发布疑点。</li>
+<li><strong>ai-memory-feed.xml：</strong>可达且XML有效，最新为2026-11-20，归档可达；已超过下一周期加36小时，存在未运行或未发布疑点。本轮无法取得任务状态，不能区分任务、GitHub与下游缓存原因。</li>
+</ul>
+<p><strong>系统告警：</strong>竞品成本、下一代架构和AI Memory三个周报Feed均超过各自周期加36小时仍无新item；五个公开RSS及最新归档本身均可达，因此只报告“疑似未运行或未发布”，不武断归因为GitHub或Follow缓存。这里只读检查，未修改其他任务。</p>
+</section>
+
+<footer><p><strong>发布说明：</strong>仅使用公开来源；同行评审实验、会议状态和架构推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
+</article></body></html>
