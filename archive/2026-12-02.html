@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月2日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}h1,h2,h3{line-height:1.35}section{margin:2rem 0}a{overflow-wrap:anywhere}ul{padding-left:1.4rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}@media(max-width:640px){body{padding:16px}h1{font-size:1.7rem}}</style></head><body><article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年12月2日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-12-01 05:00—2026-12-02 05:00。AWS re:Invent CEO Keynote与NVIDIA GTC Washington首日落入本窗口。本期选择3项具有明确架构含义的正式披露：Trainium3SR将Prefill与Decode推向异构芯片分工，AWS P7 Vera Rubin UltraServer给出72卡域与EFAv5扩展边界，NVIDIA Vera RTX PRO Server把Agent工具执行所需的CPU、GPU、网络和DPU重新组合为整机平台。</p>
+<p><strong>本期判断：</strong>推理基础设施正在从“同一种加速器完成所有阶段”转向按阶段和工具类型配置计算资源。长输入Prefill、逐Token Decode、企业数据处理和Agent工具调用的算术强度、内存带宽、时延与安全边界不同；下一代系统需要在芯片、节点、Scale-Up域和Scale-Out网络四个层面显式划分这些负载。</p>
+<p><strong>证据口径：</strong>P7为AWS已宣布GA并给出实例规格的实证产品；Trainium3SR是AWS正式架构公告，但公开页面尚缺芯片数量、HBM、互联、实测收益与可用时间；Vera RTX PRO Server为NVIDIA正式发布、计划2027年上半年供货，其“最高200倍”是相对CPU-only CUDA-X应用的厂商结果，不是相对GPU服务器或LLM推理的通用倍数。</p>
+</header>
+
+<section>
+<h2>一、本期3项架构相关变化</h2>
+
+<h3>1. AWS Trn3SR：Prefill与Decode首次被公开映射到不同Trainium芯片</h3>
+<p><strong>发生/发布日期：</strong>2026-12-01（AWS re:Invent）｜<strong>证据等级：</strong>AWS正式架构公告；关键规格与实测结果待公布</p>
+<p><strong>业务变化：</strong>AWS公开Trn3SR系统和Trainium3SR芯片：普通Trainium3处理输入阶段，Trainium3SR专门加速响应生成。换言之，Prefill/输入处理与Decode/输出生成不再只是同一GPU池中的软件队列，而开始进入不同芯片和服务器架构的硬件分工。</p>
+<p><strong>为什么发生：</strong>Prefill对长输入做大规模并行矩阵计算，通常更容易形成高利用率；Decode逐Token执行，批次变化快，更受HBM读取、KV Cache容量、同步和单Token时延影响。如果两阶段长期绑定相同硬件比例，短请求和长推理链会造成一侧排队、另一侧空闲。Agent与Reasoning模型进一步放大输出Token和并发波动，使阶段解耦具有更高资源利用价值。</p>
+<p><strong>计算/数据特征：</strong>系统需要在Prefill完成后转移KV状态或其可恢复表示，并让Decode池继续维护会话。调度对象从“一个请求占用一组芯片”变为Prefill任务、KV对象、Decode序列和SLA四类资源；网络既要支持较大的KV搬运，也要控制会话切换与首Token尾时延。</p>
+<p><strong>触碰的技术边界：</strong>同构加速器集群依靠统一SKU换取调度简单性，但难以同时针对算力密集Prefill和带宽/时延敏感Decode做到最优。阶段异构后，新边界转移到KV传输、缓存一致性、故障恢复和跨池拥塞：若KV移动时间超过重算或本地继续执行的收益，专用Decode芯片并不会自动降低端到端成本。</p>
+<p><strong>可能的硬件/架构应对：</strong>（厂商已明确）Trainium3负责输入，Trainium3SR负责生成；（高概率推断）机房将形成不同芯片比例的Prefill池和Decode池，并通过高速Scale-Out、分布式KV层与统一路由器连接。NIC/DPU需要携带会话与KV位置元数据，调度器应根据输入长度、预计输出长度和SLA决定是否拆分。机柜供电与液冷也要适应两类池不同的平均功率和突发模式。</p>
+<p><strong>待确认参数：</strong>Trainium3SR的计算格式、HBM容量/带宽、芯片数量、芯片间互联、KV传输协议、单Token时延、每瓦Token、故障域、系统可用时间以及相对同构Trainium3的收益。当前不能把“专用Decode”直接解释为已量产或已证明TCO更低。</p>
+<p><strong>原始来源：</strong><a href="https://aws.amazon.com/blogs/aws/aws-builds-for-more-ambitious-agents/">AWS News Blog：Trn3SR与Trainium3SR（2026-12-01）</a></p>
+
+<h3>2. AWS P7 Vera Rubin正式可用：72卡NVLink域之外，每域Scale-Out达到115.2Tbps</h3>
+<p><strong>发生/发布日期：</strong>2026-12-01（AWS GA公告）｜<strong>证据等级：</strong>正式可用产品与实例规格</p>
+<p><strong>业务变化：</strong>Amazon EC2 P7-VeraRubin UltraServer正式GA。单个UltraServer连接72张Rubin GPU于一个NVLink域，提供20.7TB HBM4；用于跨UltraServer部署的版本为每个72卡域提供最高115.2Tbps EFAv5 RDMA带宽。AWS同时发布8卡P7-Rubin实例，配备2.016TB HBM4和最高6.4Tbps EFAv4，用于约1万亿参数以内的Reasoning、多模态与RL后训练。</p>
+<p><strong>为什么发生：</strong>多万亿参数MoE和长上下文模型需要在一个低时延域中放入更多权重、专家与KV，但72卡仍不足以承载最大预训练任务。云平台因此必须明确Scale-Up和Scale-Out边界：单域承担高频Collective和模型内并行，多域EFA承担数据并行、专家扩展或跨副本服务。</p>
+<p><strong>计算/数据特征：</strong>72卡域合计20.7TB HBM4，平均约288GB/GPU；115.2Tbps等于每域14.4TB/s聚合RDMA标称带宽。该数字不是每GPU无阻塞带宽，也不能证明任意All-to-All都能达到线速。MoE训练与服务会同时触发域内NVLink通信和域间EFA专家流量，性能取决于并行切分、拥塞、加密及尾时延。</p>
+<p><strong>触碰的技术边界：</strong>72卡域把大量模型状态留在单个Scale-Up边界内，但故障爆炸半径、20.7TB HBM恢复时间、72节点同步和跨域负载均衡随之增大。115.2Tbps解决的是端口与聚合能力，尚不能回答跨多个UltraServer时的拓扑过订阅、P99 Collective、故障降级与作业恢复。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已实证产品）72卡NVLink域、HBM4和EFAv5已作为EC2 Capacity Blocks提供；（高概率推断）调度器应将72卡视为基本故障和拓扑单元，优先在域内放置张量并行与高频专家通信，把较低频同步放到EFA。存储与Checkpoint需要按20TB级HBM状态设计并行恢复，网络验收则要测跨域All-to-All、拥塞隔离和链路降级，而不只看115.2Tbps总带宽。</p>
+<p><strong>验证问题：</strong>要求公开或实测单GPU/单域EFA注入带宽、域内NVLink带宽与拓扑、跨2/4/8域Collective效率、加密开销、故障恢复时间、HBM Checkpoint速度和每瓦有效Token。P7的2.3倍计算与2.4倍内存带宽均为相对P6e-GB300的厂商对比，应核对具体模型及精度。</p>
+<p><strong>原始来源：</strong><a href="https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-ec2-p7-verarubin-rubin-available/">AWS GA公告（2026-12-01）</a>｜<a href="https://aws.amazon.com/ec2/instance-types/accelerated-computing/">AWS EC2实例规格</a></p>
+
+<h3>3. NVIDIA Vera RTX PRO Server：Agent工具调用把CPU、数据处理和安全DPU重新拉回主计算路径</h3>
+<p><strong>发生/发布日期：</strong>2026-12-01（NVIDIA GTC Washington）｜<strong>证据等级：</strong>正式发布、2027年上半年计划供货；性能为厂商结果</p>
+<p><strong>业务变化：</strong>NVIDIA发布Vera RTX PRO Server，组合Vera CPU、RTX PRO 6000 Blackwell Server Edition GPU、ConnectX-9 SuperNIC和BlueField-4 DPU，采用MGX模块化参考架构，提供风冷2U双GPU与4U八GPU形态。NVIDIA称Agent会触发传统工作流最高100倍的查询量，并宣称该服务器在CUDA-X加速的仿真、设计、分析和科学计算工具上最高可比纯x86 CPU服务器快200倍；Cisco、Dell、HPE和Lenovo计划从2027年上半年供货。</p>
+<p><strong>为什么发生：</strong>Agent不只生成Token，还需要检索、结构化数据处理、向量搜索、编译、仿真和执行企业工具。GPU负责模型与CUDA-X计算，CPU承担编排、串行控制和数据移动，DPU负责隔离、策略和网络路径。传统“CPU只是给GPU喂数据”的节点假设因此失效。</p>
+<p><strong>计算/数据特征：</strong>负载呈现大量短任务、工具间数据交换、CPU与GPU频繁切换，以及对企业存储和检索系统的随机访问。Agent产生的查询放大使P99、任务队列、内存带宽和权限校验比单次峰值Token/s更重要。NVIDIA同时给出基于Spectrum-X和高性能存储的数据处理参考架构，表明Agent数据面会从单机扩展到独立网络与存储平面。</p>
+<p><strong>触碰的技术边界：</strong>把所有Agent步骤交给大GPU会造成昂贵资源等待CPU工具和I/O；只扩CPU又无法高效运行向量搜索、图形、仿真和科学库。新的边界是CPU/GPU统一内存与数据搬移、工具沙箱、DPU策略执行、节点内PCIe/CXL拓扑，以及大量小任务下的启动开销。200倍对比的是CPU-only应用，不代表相对现有GPU服务器有同等提升。</p>
+<p><strong>可能的硬件/架构应对：</strong>（厂商已明确）形成Vera CPU＋RTX PRO GPU＋ConnectX-9＋BlueField-4的模块化节点；（高概率推断）企业Agent集群会采用“模型推理池＋工具执行池＋数据处理/检索池”，并通过DPU实施身份、网络和工具权限隔离。节点验收应增加CPU/GPU协同、Agent任务完成时间、工具冷启动、DPU策略时延和存储P99，而不是只测LLM Token/s。</p>
+<p><strong>待确认参数：</strong>Vera CPU核心数与内存带宽、GPU间与CPU—GPU互联、BlueField-4在该系统中的具体数据路径、整机功耗、2U/4U散热余量、200倍测试负载及相对现有GPU服务器的收益。</p>
+<p><strong>原始来源：</strong><a href="https://nvidianews.nvidia.com/news/nvidia-and-us-technology-leaders-make-agents-faster-and-safer">NVIDIA官方发布（2026-12-01）</a>｜<a href="https://www.nvidia.com/en-us/solutions/data-processing/">NVIDIA Data Processing参考架构</a></p>
+</section>
+
+<section>
+<h2>二、今日架构主线</h2>
+<p><strong>AI推理正在形成“阶段异构＋任务异构”：</strong></p>
+<ul>
+<li>Trn3SR把Prefill与Decode分配给不同芯片；</li>
+<li>P7将高频模型通信收敛到72卡NVLink域，再用EFAv5跨域扩展；</li>
+<li>Vera RTX PRO把Agent的CPU编排、GPU工具、网络和安全DPU放入统一节点。</li>
+</ul>
+<p>超节点的基本设计对象不再只是GPU数量，而是Prefill/Decode比例、KV位置、工具执行类型、CPU/GPU/DPU数据路径，以及Scale-Up域到Scale-Out域的通信频率。建议新增五项验收指标：阶段间KV迁移时间、每域有效注入带宽、Agent任务完成时间、CPU/GPU切换开销、DPU策略路径P99。</p>
+</section>
+
+<section>
+<h2>三、会议雷达</h2>
+<ul>
+<li><strong>AWS re:Invent（会中）：</strong>2026-11-30至12-04。CEO Keynote已披露Trn3SR、P7 Vera Rubin与Nitro v7；后续重点等待基础设施Keynote、Trn3SR深度场次和Neuron/EFA资料，核对芯片、互联、功耗、故障域及客户实测。</li>
+<li><strong>NVIDIA GTC Washington（会中）：</strong>2026-12-01至03。首日已发布Vera RTX PRO、Groq 3 LPX正式量产和Agent安全栈；后续重点检查基础设施Spotlight、PPT和录播中是否出现Vera CPU、ConnectX-9、BlueField-4、机柜功耗或网络拓扑量化数据。</li>
+<li><strong>OCP液冷研讨会（会前）：</strong>2026-12-03将讨论PG25/水基冷却液、过滤等级、采样周期、材料兼容性与45°C温水微通道可靠性。仅在会后出现粒径、颗粒计数、压降、腐蚀、寿命或维护阈值时进入主文。</li>
+<li><strong>DesignCon 2027（会前）：</strong>2027-02-02至04；重点跟踪224G/448G SerDes、背板/连接器损耗、CPO/NPO测试和电源完整性。</li>
+<li><strong>OCP 2026与云栖2026会后：</strong>本轮未发现新的Scale-Up 128/512/1000+无阻塞负载边界、NPO量产FRU/MTTR/全生命周期成本、800VDC量化证据，或AL144/AL64、SNPO/ALink正式补充参数。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>写入前可达、RSS 2.0结构有效、<code>ttl=15</code>，含90期，最新为2026-12-01；对应归档可达。当前日报运行记录为执行中，上一期结果与GitHub内容一致。</li>
+<li><strong>tech-alert-feed.xml：</strong>Feed及归档可达、XML有效，最新为2026-10-27。任务仍启用，但最近记录运行停留在2026-11-10；这已不能仅用“条件无变化所以未发”解释，存在定时检查未继续执行的疑点。</li>
+<li><strong>competitor-cost-feed.xml：</strong>Feed及归档可达、XML有效，最新为2026-11-16；任务启用但最近记录运行同样停留在11月16，缺少11月23与30两个周期，疑似任务未继续运行，而非GitHub文件不可达。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>Feed及归档可达、XML有效，最新为2026-11-21；任务启用但最近记录运行停留在11月21，缺少11月28周期，已超过周期加36小时。</li>
+<li><strong>ai-memory-feed.xml：</strong>Feed及归档可达、XML有效，最新为2026-11-20。任务在11月27有完成记录，但结果明确写明“尚未完成Notion新增写入及RSS发布”，属于任务运行但交付未完成。</li>
+</ul>
+<p><strong>系统告警：</strong>关键技术预警、竞品成本周报和下一代架构专题均处于启用状态，但最近运行记录长期未前进；AI Memory于11月27运行但明确未完成RSS发布。五个公开Feed及最新归档均可达，因此可排除“当前GitHub文件整体不可达”，但不能据此判断具体调度或权限根因。这里只读报告，未修改其他任务。</p>
+</section>
+
+<footer><p><strong>发布说明：</strong>仅使用公开来源；GA规格、厂商目标和分析推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
+</article></body></html>
