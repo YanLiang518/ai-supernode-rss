@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月3日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}h1,h2,h3{line-height:1.35}section{margin:2rem 0}a{overflow-wrap:anywhere}ul{padding-left:1.4rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}@media(max-width:640px){body{padding:16px}h1{font-size:1.7rem}}</style></head><body><article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年12月3日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-12-02 05:00—2026-12-03 05:00。AWS re:Invent Data &amp; AI Keynote和NVIDIA GTC Washington第二日落入本窗口。本期不重复昨日Trainium3SR、P7 Vera Rubin和Vera RTX PRO Server，选择2项真正改变Agent数据基础设施负载模型的正式发布：Aurora PostgreSQL数据库分支，以及Athena基于DuckDB的自适应查询执行。</p>
+<p><strong>本期判断：</strong>Agent把传统“少数人、低频、长会话”的数据访问转变为“成千上万个执行体、数百次短查询、频繁创建与销毁环境”。对应的系统架构开始从长期常驻的大集群，转向写时复制、按分支隔离、计算缩零，以及按查询规模在单机向量化和分布式执行之间切换。</p>
+<p><strong>证据口径：</strong>两项目前均为AWS Preview。Aurora分支的写时复制、独立Serverless计算、继承安全策略和按TTL删除为公开产品行为；Athena的“最高2倍更快、最高50%更低成本”来自AWS相对Athena Engine v3的大数据集测试，并非所有查询或Agent工作负载的保证。</p>
+</header>
+
+<section>
+<h2>一、本期2项架构相关变化</h2>
+
+<h3>1. Aurora数据库分支：每个Agent或Pull Request获得独立、可缩零的数据环境</h3>
+<p><strong>发生/发布日期：</strong>2026-12-02（AWS re:Invent）｜<strong>证据等级：</strong>官方Preview产品</p>
+<p><strong>业务变化：</strong>Amazon Aurora PostgreSQL推出数据库分支Preview。每个开发者、AI Coding Agent或Pull Request可以从生产数据库创建隔离分支，并行测试Schema迁移和应用变化，不再共同等待一个Staging环境。每个分支使用独立Serverless计算，可缩容到零；存储采用Copy-on-Write，只为分支改变的数据付费，并可在TTL到期后自动删除。</p>
+<p><strong>为什么发生：</strong>传统数据库交付假设Schema变化频率由人类团队决定，测试环境可以长期存在并由少量工程师共享。Coding Agent能够并行生成大量代码、迁移和实验，使数据库环境的创建速度、隔离和清理成为新的流水线瓶颈。如果仍为每个Agent复制整库，存储、启动时间和敏感数据暴露面都会随并发线性增长。</p>
+<p><strong>计算/数据特征：</strong>数据平面由一个长期生产副本加大量短生命周期增量组成。读请求可复用父分支数据块，写请求产生独立差异；计算资源只在Agent测试期间启动。负载因此呈现高分支数、短运行、写集较小但不可预测，以及大量并发Schema操作。Aurora还宣布Data Groups Preview，可在一个集群内放置超过1000个数据组，每组拥有独立加密密钥，并可单独备份恢复或迁移，进一步把共享容量与租户数据域拆开。</p>
+<p><strong>触碰的技术边界：</strong>Copy-on-Write减少初始复制，却会把成本转移到分支元数据、写放大、缓存冷启动和父子版本追踪。如果Agent修改大量数据或执行破坏性迁移，分支差异可能快速逼近完整副本；Serverless缩零也可能引入恢复时延。继承IAM、数据库用户、角色和动态脱敏策略能够保持安全基线，但不能替代对Agent权限和生成SQL的独立审计。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已公开产品行为）独立Serverless计算、写时复制、策略继承和TTL清理；（高概率推断）数据库存储将更依赖块级引用计数、快照树、增量日志与快速缓存预热。Agent平台需要把代码分支、数据库分支、身份和测试结果绑定为一个可审计对象；底层SSD与缓存系统则要优化高并发小分支的随机写、元数据和快速销毁，而非只追求单个大数据库吞吐。</p>
+<p><strong>验证问题：</strong>在10/100/1000并发分支下测创建时间、缩零恢复P99、父分支持续写入时的一致性、Schema迁移冲突、写放大、缓存命中和删除回收时间；验证动态脱敏、密钥、备份和审计是否在所有分支生命周期阶段保持有效。</p>
+<p><strong>原始来源：</strong><a href="https://aws.amazon.com/about-aws/whats-new/2026/12/aurora-postgresql-branching-preview/">AWS：Aurora PostgreSQL Database Branching Preview（2026-12-02）</a>｜<a href="https://aws.amazon.com/blogs/aws/aws-helps-agents-do-more-with-your-data/">AWS Data &amp; AI发布汇总（2026-12-02）</a></p>
+
+<h3>2. Athena＋DuckDB：Agent查询从“每条都分布式”转向单Worker与多Worker自适应</h3>
+<p><strong>发生/发布日期：</strong>2026-12-01发布、2026-12-02 Data &amp; AI Keynote详解｜<strong>证据等级：</strong>官方Preview与厂商测试</p>
+<p><strong>业务变化：</strong>Amazon Athena引入DuckDB执行引擎。简单查询在单个Serverless Worker上运行；数据量或复杂度增加时，Athena把同一DuckDB查询自动分布到多个Worker，并宣称可在数秒内处理数十TB数据。AWS称相对Athena Engine v3，大数据集查询最高快2倍、成本最高降低50%。结果可通过新API以Apache Arrow流式返回，Agent无需等待全部结果或再做行列格式转换。</p>
+<p><strong>为什么发生：</strong>传统分布式分析平台面向少量、较大的人工查询，固定的调度、网络Shuffle和集群启动开销可以被长任务摊薄。Agent为回答一个问题可能并行发出数十到数百个探索性查询，很多查询只扫描小范围数据；若每次都进入重型分布式路径，控制面和启动成本将超过真正计算时间。</p>
+<p><strong>计算/数据特征：</strong>负载从单个大SQL转向大量短查询、逐步探索和结果驱动的后续查询。DuckDB的列式、向量化执行适合单Worker快速扫描和聚合；超出单Worker能力后再进行分布式任务划分。Arrow/ADBC让查询结果直接进入数据科学工具或Agent内存，减少序列化复制。相同DuckDB SQL还可在本地原型与Athena扩展执行之间迁移。</p>
+<p><strong>触碰的技术边界：</strong>单机向量化减少调度和网络开销，但受单Worker内存、I/O和并发限制；分布式扩展又重新引入Shuffle、倾斜和协调成本。系统必须准确判断何时扩展，否则可能出现小查询过度分布或大查询单机拥塞。Preview阶段暂不支持Athena Engine v3的Federated Query、SQL内ML推理和UDF，迁移不能视为完全无差异替换。</p>
+<p><strong>可能的硬件/架构应对：</strong>（已公开产品行为）按查询规模配置Serverless Worker、Arrow流式结果和Iceberg v3支持；（高概率推断）Agent数据平台会形成大量高主频、大内存带宽的短任务节点，并为少数大型查询临时扩展网络与Worker。CPU向量执行、内存带宽和S3读取路径的重要性上升，GPU不必承担所有Agent数据操作。查询调度器还需感知Agent的整棵探索树，在重复子查询间复用扫描、缓存和中间结果。</p>
+<p><strong>验证问题：</strong>分别测1MB、1GB、1TB和10TB扫描下的冷启动、Worker数量、P50/P99、Shuffle、Arrow首批结果时间及成本；用真实Agent轨迹测试单问题数百查询的并发限制、缓存复用和失败重试，而不是只采用孤立的大数据集基准。</p>
+<p><strong>原始来源：</strong><a href="https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-athena-now-powered-by-duckdb/">AWS：Athena powered by DuckDB Preview</a>｜<a href="https://docs.aws.amazon.com/athena/latest/ug/use-duckdb.html">Athena DuckDB官方架构说明</a>｜<a href="https://aws.amazon.com/blogs/aws/aws-helps-agents-do-more-with-your-data/">AWS Data &amp; AI Keynote发布汇总（2026-12-02）</a></p>
+</section>
+
+<section>
+<h2>二、今日架构主线</h2>
+<p><strong>Agent数据系统的基本资源单位正在从“数据库实例/分析集群”变为“短生命周期分支＋查询任务”。</strong></p>
+<ul>
+<li>Aurora用共享父数据、写时复制和可缩零计算承载高并发Agent实验；</li>
+<li>Athena按查询大小选择单Worker或分布式Worker，避免每个小查询都付出集群协调成本；</li>
+<li>两者都把容量共享与故障/权限隔离拆开，要求元数据、身份和生命周期控制面比传统人工工作流更快。</li>
+</ul>
+<p>对AI基础设施，CPU、内存带宽、对象存储读取、元数据与小任务调度的重要性继续上升。建议新增四类指标：每个Agent环境的创建/销毁成本、单问题总查询数、首批结果时间、每次有效答案的数据扫描与网络Shuffle量。</p>
+</section>
+
+<section>
+<h2>三、会议雷达</h2>
+<ul>
+<li><strong>AWS re:Invent（会中）：</strong>Data &amp; AI Keynote已经发布Aurora分支、Data Groups、Athena DuckDB和AWS Context。Technical Innovations Keynote安排在当地12月3日，晚于本期截点；下一期重点检查Trainium3SR、Nitro v7、网络、存储及基础设施量化资料。</li>
+<li><strong>NVIDIA GTC Washington（会中）：</strong>12月2日“Million-GPU AI Factory”网络场次强调Scale-Up、Scale-Out、Scale-Across和存储共同设计，以及CPO降低端口功耗和提高韧性，但公开页面未给出新的CPO每端口功耗、FIT、FRU/MTTR或百万GPU无阻塞拓扑，因此不作为主条目。</li>
+<li><strong>OCP液冷研讨会（会前）：</strong>2026-12-03 11:00 ET，晚于本期截点。会后重点提取PG25/水基冷却液的粒径、颗粒数量、过滤等级、采样周期、材料兼容性、压降及寿命阈值。</li>
+<li><strong>OCP 2026会后：</strong>官方录播/PPT目录已确认NPO、XPO、ELSFP、400G/lane、800VDC和Scale-Up韧性资料可访问；本轮未发现相对既有简报新增的NPO量产FRU/MTTR或全生命周期成本量化数据。</li>
+<li><strong>云栖2026会后：</strong>未发现AL144/AL64、SNPO/ALink的GPU—交换拓扑、HBD、单卡带宽、光源、液冷或供电正式补充参数。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>写入前可达、XML有效、<code>ttl=15</code>，含90期，最新为2026-12-02；对应归档可达。</li>
+<li><strong>tech-alert-feed.xml：</strong>Feed与归档可达、XML有效，最新仍为2026-10-27。任务于2026-12-02完成一次检查，结果明确为“没有满足预警条件的新突破”，因此本期无新Item属于条件未触发，不是发布故障。</li>
+<li><strong>competitor-cost-feed.xml：</strong>Feed与归档可达、XML有效，最新为2026-11-16；任务最近记录运行也停留在11月16，缺少11月23和30两个周期，疑似任务未继续运行。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>Feed与归档可达、XML有效，最新为2026-11-21；任务最近运行停留在11月21，缺少11月28周期，已超过周期加36小时。</li>
+<li><strong>ai-memory-feed.xml：</strong>Feed与归档可达、XML有效，最新为2026-11-20。任务于11月27运行，但结果明确说明尚未完成Notion新增写入及RSS发布，属于运行后交付未完成。</li>
+</ul>
+<p><strong>系统告警：</strong>关键技术预警已经恢复检查且本次因条件未触发而不发文；竞品成本周报与下一代架构专题仍有调度未继续执行的疑点；AI Memory为运行后未完成发布。五个公开RSS及最新归档均可达，可排除当前GitHub文件整体不可达。这里只读报告，未修改其他任务。</p>
+</section>
+
+<footer><p><strong>发布说明：</strong>仅使用公开来源；Preview产品行为、厂商性能目标和架构推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
+</article></body></html>
