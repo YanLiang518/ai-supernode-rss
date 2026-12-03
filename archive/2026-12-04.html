@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月4日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}h1,h2,h3{line-height:1.35}section{margin:2rem 0}a{overflow-wrap:anywhere}ul{padding-left:1.4rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}@media(max-width:640px){body{padding:16px}h1{font-size:1.7rem}}</style></head><body><article lang="zh-CN">
+<header>
+<h1>AI算力架构前沿简报｜2026年12月4日</h1>
+<p><strong>观察窗口：</strong>北京时间2026-12-03 05:00—2026-12-04 05:00；对未被既有RSS覆盖的高价值资料回溯至2026-11-25。本窗口内AWS re:Invent Technical Innovations Keynote、NVIDIA GTC Washington收官和OCP液冷教育研讨会举行。未发现新的AL144/AL64、SNPO或ALink正式参数。</p>
+<p><strong>本期判断：</strong>Agent工作负载正在把系统瓶颈从“GPU算力是否足够”推向三个新的全栈边界：每卡可持续存储带宽、CPU内存容量成本，以及Scale-Up以太网能否从规范和样机进入批量部署。值得关注的不是单个器件峰值，而是数据、内存和网络能否持续喂饱加速器。</p>
+<p><strong>证据口径：</strong>NVIDIA带宽数字来自其参考架构的建模与测试；AMD MEXT为厂商公开机制，HPE支持仍为计划；Dell’Oro数字是第三方市场研究估算，底层出货明细未公开。三者均不能直接等同于所有客户工作负载的实测结果。</p>
+</header>
+
+<section>
+<h2>一、本期3项架构相关变化</h2>
+
+<h3>1. NVIDIA给出Agent数据处理的量化带宽缺口：12.5 GB/s不够，目标至少35 GB/s/GPU</h3>
+<p><strong>发生/发布日期：</strong>2026-12-01，GTC Washington技术资料在本轮完成量化核验｜<strong>证据等级：</strong>厂商参考架构及厂商建模</p>
+<p><strong>业务变化：</strong>Agent不再只调用模型，还会持续扫描Parquet、执行SQL/ETL、向量检索和跨节点Shuffle。NVIDIA因此发布面向Agent数据处理的参考架构，把共享存储流量从传统BlueField Scale-In路径迁移到与计算通信共用的Spectrum-X Scale-Out网络。</p>
+<p><strong>计算/数据特征：</strong>一台Vera RTX PRO Server含8个GPU和1个800 Gb/s BlueField-4，均摊只有100 Gb/s、即12.5 GB/s/GPU。NVIDIA对代表性分析负载的建模显示，压缩Parquet的高扫描强度工作负载要充分利用GPU，存储带宽至少需要35 GB/s/GPU；新架构通过多个ConnectX SuperNIC把上限提高到400 Gb/s、即50 GB/s/GPU，并通过RDMA和GPUDirect Storage直接把远端存储数据送入GPU内存。</p>
+<p><strong>触碰的技术边界：</strong>35 GB/s需求是12.5 GB/s传统路径的2.8倍。8卡节点若同时达到该门槛，需要约280 GB/s有效存储输入；如果还与Shuffle共享网络，端口峰值、文件系统条带、拥塞控制和尾延迟必须共同设计。把存储与计算合并到Scale-Out fabric也会扩大故障与拥塞的共享爆炸半径。</p>
+<p><strong>可能催生的硬件/架构：</strong>计算和存储统一接入高带宽Scale-Out以太网；每GPU独立或成组SuperNIC；共享NVMe/全闪文件系统直接RDMA；存储流和collective流按队列、路径与优先级隔离。建议系统验收不再只测GPU互联，而增加“每卡持续存储GB/s、扫描与Shuffle并发下的P99、GPU饥饿时间、NIC/DPU功耗及故障隔离”。</p>
+<p><strong>原始来源：</strong><a href="https://developer.nvidia.com/blog/scaling-data-processing-for-agentic-workloads-with-nvidia-reference-architecture">NVIDIA Technical Blog — Scaling Data Processing for Agentic Workloads</a>（2026-12-01）。</p>
+
+<h3>2. AMD MEXT把NVMe变成预测式内存层：Agent CPU节点的容量边界向存储侧移动</h3>
+<p><strong>发生/发布日期：</strong>2026-12-02｜<strong>证据等级：</strong>厂商产品机制；HPE支持为计划</p>
+<p><strong>业务变化：</strong>AMD与HPE宣布在部分EPYC ProLiant系统支持MEXT Predictive Memory，并推进Helion Agentic AI Rack。Agent执行、代码运行、数据处理和工具调用更偏CPU与大容量内存，而模型推理由GPU承担；两类资源不再要求固定比例绑定。</p>
+<p><strong>计算/数据特征：</strong>MEXT把低活跃内存页移入NVMe闪存，由AI引擎预测应用即将访问的页面，并在请求前拉回DRAM；对应用呈现为扩大的有效内存容量。它适合容量大、热点可预测、访问局部性明显的EDA、分析和Agent状态，但不适合随机访问、强尾延迟敏感或工作集持续超过DRAM的负载。</p>
+<p><strong>触碰的技术边界：</strong>DRAM与NVMe之间存在数量级延迟和写耐久差异。真正边界不只是命中率，还包括错误预测造成的Page Fault尾延迟、PCIe/NVMe带宽争用、SSD写放大、断电一致性，以及多Agent并发导致热点快速漂移。</p>
+<p><strong>可能催生的硬件/架构：</strong>CPU-led Agent执行Rack与GPU推理Rack解耦；内存分层SSD采用更高随机读能力、耐久和遥测；PCIe交换、CXL内存扩展与NVMe分层形成三级容量体系。评估应记录DRAM命中率、预测提前量、P99缺页延迟、SSD每日写入量和单位有效GB成本，不能只比较“等效内存容量”。</p>
+<p><strong>原始来源：</strong><a href="https://newsroom.amd.com/news/amd-hpe-accelerate-ai-deployment-enterprise-modernization/">AMD Newsroom — AMD and HPE Accelerate AI Deployment and Enterprise Modernization</a>（2026-12-02）。</p>
+
+<h3>3. 补扫证据：以太网Scale-Up开始批量部署，1.6T端口首个批量季度超过100万</h3>
+<p><strong>发生/发布日期：</strong>2026-11-25；本期专项补扫，超过常规7天窗口1天｜<strong>证据等级：</strong>第三方市场研究估算</p>
+<p><strong>业务变化：</strong>Dell’Oro称2026年第三季度AI后端以太网交换机销售额同比口径下在季度内增长超过一倍，Scale-Up以太网交换进入批量部署；1.6 Tb/s交换端口在首个批量出货季度即超过100万个。头部四家云服务商贡献大部分增长，模型厂商位列其后。</p>
+<p><strong>计算/数据特征：</strong>1.6T端口同时进入Scale-Up和Scale-Out，说明同一速率生态开始覆盖机内/机架内低时延域与跨机架fabric。Scale-Up流量更强调小消息、低尾延迟、无损和链路级可靠性；Scale-Out更强调多路径、拥塞控制和大规模路由，不能因物理速率相同就把两类网络视为同一设计。</p>
+<p><strong>触碰的技术边界：</strong>百万端口是商业化信号，但并未公开其中Scale-Up端口占比、128/512/1000+域规模分布、单层/多层拓扑、故障率和实际利用率。因此它证明“开始量产”，尚不能证明以太网已经在所有HBD规模上达到NVLink类fabric的确定性时延与可用性。</p>
+<p><strong>可能催生的硬件/架构：</strong>800G/1.6T以太网交换芯片和NIC/SuperNIC规模加速；224G SerDes、NPO/CPO和高密连接器的量产压力提前；Scale-Up交换机需要独立的LLR、Credit/PFC、遥测和快速故障恢复验证。建议采购与架构评审向供应商追问：Scale-Up端口真实占比、域规模、端到端P99、故障恢复时间及光学FRU更换数据。</p>
+<p><strong>原始来源：</strong><a href="https://www.delloro.com/newsroom/ai-back-end-ethernet-sales-3q-2026/">Dell’Oro Group — AI Back-End Ethernet Sales More Than Double in 3Q 2026</a>（2026-11-25）。</p>
+</section>
+
+<section>
+<h2>二、合并判断：Agent基础设施正在形成“数据—内存—网络”三层解耦</h2>
+<ul>
+<li><strong>数据层：</strong>共享存储不再走带宽较低的管理/Scale-In路径，而是进入高性能Scale-Out fabric。</li>
+<li><strong>内存层：</strong>DRAM不再是唯一容量层，预测式NVMe分层和CXL扩展会共同承担冷数据。</li>
+<li><strong>网络层：</strong>以太网同时向Scale-Up与Scale-Out扩展，但二者的软件语义、拥塞与可靠性指标仍需分开验收。</li>
+</ul>
+<p><strong>分析推断：</strong>未来Agent Rack的关键指标将从“单卡峰值算力”扩展为每卡持续数据输入、每Agent有效内存成本、数据搬运能耗，以及端到端任务完成时间。GPU、CPU、内存、SSD和NIC的比例将随工作负载动态变化，而不再由固定8卡服务器形态永久锁定。</p>
+</section>
+
+<section>
+<h2>三、会议雷达</h2>
+<ul>
+<li><strong>OCP液冷教育研讨会（会后）：</strong>2026-12-03会议明确把45℃暖水、细微通道冷板、颗粒尺寸/数量、腐蚀抑制剂衰减和生物污染列为可靠性问题。但公开页面尚未提供过滤精度、允许颗粒计数、采样周期、压降或寿命阈值，暂不作为定量设计输入。来源：<a href="https://www.opencompute.org/events/ocp-educational-webinar/ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/">OCP Webinar</a>。</li>
+<li><strong>OCP 2026会后补扫：</strong>官方录播目录确认已上线NPO/CPO/XPO、400G/lane、800VDC、1MW+ Busbar、Scale-Up韧性等演讲；本轮未取得可验证的新NPO FRU/MTTR或全生命周期成本数字。来源：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP Recorded Content</a>。</li>
+<li><strong>OCP LVDC Power Distribution Part 2（会前）：</strong>2026-12-10，将覆盖Rack/Power接口、保护安全和整体配电架构；下一轮重点提取800VDC故障电流、选择性保护、接地、隔离及维修边界。</li>
+<li><strong>未来90天：</strong>DesignCon 2027为2月2—4日，已公布100+场、15个Track，重点盯224/448G、CPO/NPO、PCIe 7.0、连接器和端到端链路裕量；OCP Tech Day同期覆盖1MW Rack、800VDC、液冷与Scale-Up。OFC 2027为3月7—11日，刚超90天边界，但议程已出现CPO/NPO可维护性、OIF AI光互联、OCP Photonics和OCS参考实现，应提前进入会前问题清单。</li>
+<li><strong>云栖2026会后：</strong>未发现AL144/AL64、SNPO/ALink的GPU—交换拓扑、HBD、单卡Scale-Up带宽、外置/内置光源、液冷或供电正式补充参数。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>五个RSS：</strong>均可达，UTF-8 RSS 2.0结构、Item闭合和GUID唯一性检查通过；各自最近归档均可读取。</li>
+<li><strong>feed.xml：</strong>写入前最新为2026-12-03，90期，归档可达；本次将按同日唯一GUID更新并继续保留90期。</li>
+<li><strong>tech-alert-feed.xml：</strong>任务启用且最近一次运行完成；2026-12-03结果明确为没有满足阈值的新突破，因此未发Item属于条件未触发。</li>
+<li><strong>competitor-cost-feed.xml：</strong>任务启用，但最近运行和RSS仍停留在2026-11-16，缺少11月23、11月30周期，疑似调度未继续执行。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>任务启用，但最近运行和RSS停留在2026-11-21，缺少11月28周期，超过周期加36小时。</li>
+<li><strong>ai-memory-feed.xml：</strong>任务启用；2026-11-27运行结果明确说明Notion与RSS未完成，RSS仍为11月20。下一次计划运行在今日17:00，当前尚未到该时间。</li>
+</ul>
+<p><strong>系统告警：</strong>竞品成本周报与下一代架构专题存在明确的连续缺期疑点；AI Memory上期运行后未完成发布。这里只读报告，未修改其他任务。</p>
+</section>
+
+<footer>
+<p><strong>发布说明：</strong>仅使用公开来源；实证、厂商目标、市场估算与分析推断已分开标注，未使用任何用户、公司或客户非公开信息。</p>
+</footer>
+</article></body></html>
