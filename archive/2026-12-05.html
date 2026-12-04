@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月5日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}article{overflow-wrap:anywhere}h1{line-height:1.25}h2{margin-top:2em;line-height:1.35}a{color:inherit;text-decoration:underline}section{margin-block:2rem}footer{margin-top:3rem;border-top:1px solid currentColor;padding-top:1rem;opacity:.8}</style></head><body><article>
+<h1>AI算力架构前沿简报｜2026年12月5日</h1>
+<p><strong>结论先行：</strong>过去24小时内，真正改变系统设计判断的新增材料不多。本期收录两项：一是AWS在re:Invent技术主题演讲中把已投入生产的扁平化RNG网络重新放进“不可预测Agent流量”语境，给出了路由器、吞吐和能耗的量化边界；二是Siemens、NVIDIA与STULZ发布100MW级AI工厂参考架构，把供电、液冷、控制和计算的联合验证推进到可分期扩容的设施模块。前者的底层技术最早于2026年5月公开，本期更新点是12月3日大会中的生产化确认与AI负载定位，不把旧披露冒充新发明。</p>
+
+<section>
+<h2>1. AWS把“扁平随机图+无源ShuffleBox”确认为面向Agent突发流量的新建数据中心默认网络</h2>
+<p><strong>新变化是什么：</strong>AWS在12月3日re:Invent Technical Innovations Keynote中再次展示Resilient Network Graphs（RNG）、无源光ShuffleBox与SprayPoint流量分散机制；官方录播于12月4日发布。AWS早在5月28日已公开其核心数据：RNG已用于AWS数据中心，并成为全球多数新建站点的默认方案；相对传统Fat Tree，路由器减少69%、吞吐最高提升33%，网络设备用电预计下降40%。因此，本期的新信息不是“首次发明”，而是它被大会正式放到不可预测Agent工作负载的基础设施主线中。</p>
+<p><strong>为什么发生：</strong>Agent会把一次用户请求展开成并发工具调用、检索和模型推理，东西向流量的到达时间、路径和扇出更难预先规划。传统Fat Tree靠分层冗余与人工光纤配线维持无阻塞，扩容时既增加交换机数量，也放大布线和相关故障域。</p>
+<p><strong>计算/数据特征如何变化：</strong>RNG用准随机、扁平图替代规则Clos层级；ShuffleBox在固定光纤拓扑中完成无源“洗牌”，新增机架只需连接本地ShuffleBox，无需重接其它机架。SprayPoint将流量切为flowlet并在受控随机路径上分散。AWS称，损失约1%的路由器只造成约1%的容量下降，故障退化从阶跃式变得近似线性、可预测。</p>
+<p><strong>触碰哪项技术边界：</strong>瓶颈从“单台交换机端口/带宽”转向全网路径多样性、NIC侧流量调度与运维可预测性。公开材料尚未给出Agent流量下的P99/P999时延、乱序重组代价、ShuffleBox光损预算、现场更换时间或跨代兼容性，不能把平均吞吐提升等同于尾时延改善。</p>
+<p><strong>可能催生的硬件/架构：</strong>无源光配线平面、可模块化机架接入、NIC/DPU侧flowlet喷洒、全网遥测与概率图验证将形成一体化设计；Scale-Out网络的竞争焦点会从“堆更多交换层”转向“用拓扑与端系统算法换掉部分有源设备”。</p>
+<p><strong>证据属性：</strong>69%/33%/40%及默认部署状态为AWS公开实证或预测；尾时延、MTTR和光损边界是待验证项；对NIC/DPU与无源光配线需求的判断为分析推断。</p>
+<ul>
+<li>Amazon Science，2026-05-28：<a href="https://www.amazon.science/blog/how-flat-is-replacing-fat-in-aws-data-center-networks">https://www.amazon.science/blog/how-flat-is-replacing-fat-in-aws-data-center-networks</a></li>
+<li>AWS re:Invent Technical Innovations Keynote，发生于2026-12-03、录播发布于2026-12-04：<a href="https://www.youtube.com/watch?v=0wajYQ2eZGA">https://www.youtube.com/watch?v=9F4bJFG8E3A</a></li>
+<li>AWS re:Invent直播议程：<a href="https://aws.amazon.com/events/reinvent/livestream/">https://aws.amazon.com/events/reinvent/livestream/</a></li>
+</ul>
+</section>
+
+<section>
+<h2>2. 100MW AI工厂参考架构把“机柜级液冷”上移为供电、冷却、控制与计算的联合可维护系统</h2>
+<p><strong>新变化是什么：</strong>Siemens、NVIDIA与STULZ于12月1日发布面向IEC市场的100MW级AI数据中心蓝图，支持NVIDIA GB300 NVL72并可容纳Vera Rubin NVL72。方案不是单一冷却或配电产品，而是把中低压配电、EPMS、IDCMS/PLC控制、风冷与液冷、漏液/消防，以及NVIDIA DSX Exchange连接成统一运行面。</p>
+<p><strong>为什么发生：</strong>AI工厂的上线速度已不再只由GPU交付决定。高功率机架要求电网到GPU、冷却水路、保护与控制同步设计；任何一层后补都会拖慢time-to-token，并让并发维护变得困难。</p>
+<p><strong>计算/数据特征如何变化：</strong>训练与推理资源以多Pod、分期扩容方式部署，设施侧需要跟随算力Pod复制，而不是每次重新做一次站点工程。蓝图以四个独立、工厂测试的模块化电力单元（skid/e-house）供应最多四个Pod，作为最小可扩展基础；配电满足EN 50600 Availability Class 3的并发维护要求。</p>
+<p><strong>触碰哪项技术边界：</strong>边界从单机柜散热能力上升到100MW站点的跨专业联调、保护选择性与故障隔离。Siemens称预制电力模块可让电力基础设施部署最多快50%，这是厂商目标而非公开的独立项目实测；材料也未披露单柜功率、PUE、800VDC采用范围、液冷供回水参数或故障恢复时间。</p>
+<p><strong>可能催生的硬件/架构：</strong>AI超节点之外会出现“设施级超节点”：可复制的e-house、Pod级电力/冷却接口、计算与OT共用遥测、数字孪生调试，以及把漏液、消防和热管理纳入调度闭环。硬件BOM竞争也会从GPU机柜延伸到工厂预制电力和冷却模块。</p>
+<p><strong>证据属性：</strong>100MW、四个电力模块、最多四个Pod、GB300/Rubin兼容与Class 3并发维护为厂商公开设计；“最多快50%”是厂商目标；对设施级超节点和统一调度面的判断为分析推断。</p>
+<ul><li>Siemens官方新闻稿，2026-12-01：<a href="https://press.siemens.com/global/en/pressrelease/siemens-nvidia-stulz-develop-holistic-100mw-blueprint-scale-ai-data-centers">https://press.siemens.com/global/en/pressrelease/siemens-nvidia-stulz-develop-holistic-100mw-blueprint-scale-ai-data-centers</a></li></ul>
+</section>
+
+<section>
+<h2>会议雷达：本周系统检查</h2>
+<ul>
+<li><strong>re:Invent 2026（11月30日—12月4日）：会后阶段。</strong>重点等待NET403“从原子到比特”的底层网络材料及NET407“EFA与OpenAI规模化”的完整录播；议程已确认，不能把会话标题当成性能实证。原始入口：<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/your-aws-networking-and-content-delivery-guide-to-reinvent-2026/">https://aws.amazon.com/blogs/networking-and-content-delivery/your-aws-networking-and-content-delivery-guide-to-reinvent-2026/</a></li>
+<li><strong>OCP Global Summit 2026：会后补扫。</strong>官方录播目录已出现600kW/800VDC sidecar、1MW+机架母排、224/448G铜光互联、NPO标准化以及5000+ GPU Scale-Up等低曝光技术演讲。当前仅确认目录与材料入口；在逐页核对PPT、拓扑、FRU/MTTR和测试条件前，不上调128/512/1000+域、NPO量产或800VDC安全基线。原始入口：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/</a></li>
+<li><strong>未来90天：</strong>OCP 2月技术活动与DesignCon 2027（2月2—4日）处于会前阶段，后续重点核查224/448G通道损耗、连接器可维护性和Scale-Up链路测试条件；OFC 2027（3月7—11日）刚超出本次90天窗口，将在下一窗口进入正式议程跟踪。入口：<a href="https://www.opencompute.org/events">https://www.opencompute.org/events</a>；<a href="https://www.designcon.com/en/home.html">https://www.designcon.com/en/home.html</a></li>
+</ul>
+<p><strong>云栖跟踪：</strong>过去24小时未发现阿里AL144、AL64、SNPO或ALink新的官方规格、PPT修订或量产数据；不把9月会期材料重标为今日动态。</p>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<ul>
+<li><strong>主日报：</strong>feed.xml可达、XML有效、ttl=15，写前最新一期为12月4日，归档链接可达。</li>
+<li><strong>技术预警：</strong>任务启用且12月4日运行完成；因未确认新突破而未发新item，feed停在10月27日属于条件未触发，不判故障。</li>
+<li><strong>竞品与成本周报：</strong>任务启用，但最近运行仍为11月16日一期，之后计划周期未见运行/发布记录，属于疑点。</li>
+<li><strong>下一代架构专题：</strong>任务启用，feed最新为11月21日；今天06:00的计划运行在本次检查时尚未到点，但11月28日前后周期未见运行/发布，属于历史缺口。</li>
+<li><strong>AI Memory周报：</strong>12月4日任务已运行完成，但结果明确称尚未完成GitHub写入；RSS仍停在11月20日且最新item链接到11月13日归档，属于“运行完成但发布未完成”。</li>
+</ul>
+<p>上述5个RSS源均可达且XML结构有效，现有最近文章归档链接均可达。本检查只验证GitHub源站与可获取的任务记录，无法据此判断Follow等第三方客户端缓存延迟。</p>
+</section>
+
+<footer><p>资料截点：2026-12-05 05:00（北京时间）。仅使用公开来源；厂商目标、公开实证与分析推断已分开标注。</p></footer>
+</article></body></html>
