@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月6日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}article{overflow-wrap:anywhere}h1{line-height:1.25}h2{margin-top:2em;line-height:1.35}a{color:inherit;text-decoration:underline}section{margin-block:2rem}footer{margin-top:3rem;border-top:1px solid currentColor;padding-top:1rem;opacity:.8}</style></head><body><article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月6日</h1>
+<p><strong>结论先行：</strong>12月5日当天没有发现足以单独改写超节点拓扑、NPO量产或800VDC基线的首次公开突破。本期回溯至11月30日，收录两项此前RSS尚未覆盖、但会改变系统规划的变化：HPE把AMD Helios从加速器机架推进为包含Scale-Up/Scale-Out网络、近100PB级存储和运维软件的可交付系统；AWS用Adaptive Volumes把块存储的逻辑容量、实际占用与性能计费解耦。前者改变AI机架的系统边界，后者改变Agent与数据库数据盘的容量预留方法。</p>
+
+<section>
+<h2>1. HPE把AMD Helios补齐为“计算＋双网络＋近100PB存储＋运维”的开放AI系统</h2>
+<p><strong>发生/发布日期：</strong>2026-12-02，HPE Discover Barcelona｜<strong>证据属性：</strong>Helios验证设计已可用；存储增强与Agentic AIOps为2027年一季度计划。</p>
+<p><strong>新变化是什么：</strong>HPE宣布成为首批交付AMD Helios的OEM之一，并公开了此前RSS未覆盖的系统级配套：QFX5252交换Tray与AMD Vulcano NIC组成Scale-Up网络，QFX5250承担Scale-Out、前端与存储连接；网络设计加入Multipath Reliable Connection（MRC）。Alletra Storage MP X10000采用KIOXIA LC9 245TB SSD，厂商称两个机架可提供接近100PB容量，并通过ROCm与RDMA面向Helios供数。Project Andiamo则负责异构AI基础设施的配置、编排、可观测、多租户计量和服务目录。</p>
+<p><strong>为什么发生：</strong>开放AI机架若只提供GPU、CPU和Scale-Up交换，客户仍需自行拼接存储、前端网络、租户隔离、生命周期管理与故障诊断。Agent和推理负载又会放大小文件、向量、KV/Prompt缓存、模型副本及多租户数据路径，使“整柜可交付”取决于计算之外的系统组件。</p>
+<p><strong>计算/数据特征如何变化：</strong>Helios计算域之外形成三个独立但协同的平面：低时延Scale-Up平面、Scale-Out/前端平面、RDMA存储平面。近100PB/两柜的容量密度适合模型、语料和缓存集中化，但实际GPU可持续带宽取决于SSD并行度、网络过订阅、协议栈和租户隔离，不能从容量直接推导吞吐。</p>
+<p><strong>触碰哪项技术边界：</strong>MRC的故障切换时间、包序保持、重传边界和Collective退化曲线尚未公开；“近100PB”未说明可用容量、冗余方式、功耗或每GPU带宽；Agentic AIOps也没有公开误报率、自动修复范围和回滚策略。上述均是工程验证缺口，而不是已证实收益。</p>
+<p><strong>可能催生的硬件/架构：</strong>开放AI Rack会从单一计算BOM扩展为计算、Scale-Up、Scale-Out、存储和运维五平面联合验证；SSD柜与GPU柜之间需要明确每卡持续读写带宽、故障域与安全租户边界。Vulcano NIC、QFX交换Tray和RDMA存储将成为Helios OEM差异化的关键，而不是只比较MI450/MI455数量。</p>
+<ul>
+<li>HPE官方，2026-12-02：<a href="https://www.hpe.com/us/en/newsroom/press-release/2026/12/hpe-and-amd-accelerate-open-at-scale-ai-infrastructure-solutions.html">https://www.hpe.com/us/en/newsroom/press-release/2026/12/hpe-and-amd-accelerate-open-at-scale-ai-infrastructure-solutions.html</a></li>
+<li>AMD官方，2026-12-02：<a href="https://newsroom.amd.com/news/amd-hpe-accelerate-ai-deployment-enterprise-modernization/">https://newsroom.amd.com/news/amd-hpe-accelerate-ai-deployment-enterprise-modernization/</a></li>
+</ul>
+</section>
+
+<section>
+<h2>2. EBS Adaptive Volumes把逻辑容量、实际占用与IOPS/吞吐正式拆开</h2>
+<p><strong>发生/发布日期：</strong>2026-11-30，AWS re:Invent｜<strong>证据属性：</strong>产品已在多数AWS区域提供；节省比例为AWS定价模型结果。</p>
+<p><strong>新变化是什么：</strong>AWS推出gp3a与io2a Adaptive Volumes。用户仍可预设未来所需的逻辑卷大小，但容量按实际存储字节计费，IOPS和吞吐独立配置；TRIM/Discard释放块后，计费占用随之下降，并通过VolumeConsumedBytes监控。gp3a不再附送gp3的3000 IOPS和125MB/s基线，最低从1000 IOPS单独配置。</p>
+<p><strong>为什么发生：</strong>数据库、Agent工作区、向量索引和模型缓存常需要为突发增长预留逻辑空间，但实际占用随任务创建、压缩、删除和缓存淘汰波动。传统“卷容量＝付费容量”迫使运维在过量预留、频繁扩容与数据分层之间权衡。</p>
+<p><strong>计算/数据特征如何变化：</strong>容量规划从静态GB转向三条独立曲线：逻辑上限、实际占用、性能需求。删除数据后只有操作系统和文件系统正确发送TRIM/Discard，实际占用与快照才会下降；因此数据生命周期、缓存淘汰和文件系统行为开始直接影响成本。</p>
+<p><strong>触碰哪项技术边界：</strong>gp3a与gp3具有相同的性能上限，但基线性能不再免费；若只比较每GB价格，可能低估额外IOPS/吞吐费用。AWS没有公开底层物理超配比例、垃圾回收、压缩或介质调度机制，因此不能把新计费模型当作新的SSD硬件实证。</p>
+<p><strong>可能催生的硬件/架构：</strong>Agent平台会倾向给沙箱、KV/Prompt缓存和数据库卷预留更大的逻辑上限，再由占用遥测、TRIM与性能SLO控制成本；存储控制面需要同时管理used bytes、IOPS、吞吐和快照增长，而不是只管理卷大小。厂商称gp3a在大于250GB的适用卷上最高节省50%，io2a相对io2最高节省25%，应按实际利用率与性能配置复算。</p>
+<ul>
+<li>AWS发布公告，2026-11-30：<a href="https://aws.amazon.com/about-aws/whats-new/2026/11/ebs-adaptive-volumes/">https://aws.amazon.com/about-aws/whats-new/2026/11/ebs-adaptive-volumes/</a></li>
+<li>AWS产品说明：<a href="https://aws.amazon.com/ebs/adaptive-volumes/">https://aws.amazon.com/ebs/adaptive-volumes/</a></li>
+<li>AWS EBS FAQ：<a href="https://aws.amazon.com/ebs/faqs/">https://aws.amazon.com/ebs/faqs/</a></li>
+</ul>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<ul>
+<li><strong>re:Invent 2026进入会后资料阶段：</strong>NET407“EFA与OpenAI规模化”和NET403底层网络演讲仍是优先补扫对象；截至本次检查，官方公开检索仍主要返回议程而非完整定量材料，因此不把标题当成实测结论。入口：<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/your-aws-networking-and-content-delivery-guide-to-reinvent-2026/">https://aws.amazon.com/blogs/networking-and-content-delivery/your-aws-networking-and-content-delivery-guide-to-reinvent-2026/</a></li>
+<li><strong>OCP 2026补扫：</strong>昨日关键技术预警进一步标记了Meta Tahan、Slow-and-Wide 12.8T VCSEL、透镜式现场光连接及中压直转800VDC等原始演讲。由于尚未逐页核实上传时间、插损、FIT/MTTR、保护和负载条件，本期不调整NPO、512/1000+ HBD或800VDC基线。入口：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/</a></li>
+<li><strong>GTC会后：</strong>官方基础设施议程仍将百万GPU工厂的联合设计、CPO、功率与韧性作为主线；在录播给出端口级和故障恢复数据前，仅作为会议方向信号。入口：<a href="https://www.nvidia.com/gtc/sessions/infrastructure/">https://www.nvidia.com/gtc/sessions/infrastructure/</a></li>
+</ul>
+<p><strong>云栖跟踪：</strong>过去24小时未发现AL144、AL64、SNPO或ALink新的官方规格、量产证据或PPT修订，不重复使用9月会期信息。</p>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<ul>
+<li><strong>主日报：</strong>feed.xml可达、XML有效、ttl=15，写前最新一期为12月5日，归档可达。</li>
+<li><strong>技术预警：</strong>任务启用，12月5日运行完成；因未确认突破而未创建item，属于条件未触发，不判故障。</li>
+<li><strong>下一代架构专题：</strong>12月5日06:00任务已运行并形成“512/1024 GPU光互联可靠性”报告，但运行结果明确说明尚未完成GitHub写入；RSS仍停在11月21日，属于运行完成但发布失败/未完成。</li>
+<li><strong>竞品与成本周报：</strong>任务启用，最近运行和RSS仍为11月16日；后续周期缺失，属于调度疑点。下一计划为12月7日04:00。</li>
+<li><strong>AI Memory：</strong>12月4日运行完成，但结果明确说明未完成Notion及RSS发布；RSS仍停在11月20日且最新item链接到11月13日归档。</li>
+</ul>
+<p>五个RSS文件均可达且XML结构有效，现有最近文章归档链接均可达。本检查只验证GitHub源站和可获取任务记录，不能据此判断第三方阅读器缓存延迟。</p>
+</section>
+
+<footer><p>资料截点：2026-12-06 05:00（北京时间）。仅使用公开来源；实证、厂商目标和分析推断已分开标注。</p></footer>
+</article></body></html>
