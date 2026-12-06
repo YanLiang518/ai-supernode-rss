@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>超节点竞品与成本变化周报｜2026-12-07</title></head><body><article lang="zh-CN">
+<h1>超节点竞品与成本变化周报｜2026-12-07</h1>
+<p>观察期：2026-11-30至12-06（北京时间）。现有RSS最新历史期为11月16日，中间两周未见归档条目；本期不补写历史，旧事件仅作对照。</p>
+<h2>一、摘要</h2><p>本周最重要的增量是阿里云SNPO灰度部署及下一代机柜目标公开、AMD Helios OEM验证方案可用，以及中兴OEX管理规范立项。NVIDIA公布轨道计算版NVL72规划，但不是地面机柜新规格。未获得可比整柜成交价。</p>
+<h2>二、竞品变化矩阵</h2><table><thead><tr><th>平台</th><th>新增证据</th><th>成熟度与成本影响</th></tr></thead><tbody>
+<tr><td>阿里云磐久</td><td>12月2日ODCC公开11月26日会议内容：AL128规模部署、AL64 SNPO灰度；方升5.0目标144卡/柜、650kW、3500W GPU TBP、800V HVDC</td><td>区分量产、灰度和规划；更新供电及光互联验证边界，不更新单价</td></tr>
+<tr><td>AMD Helios</td><td>12月2日HPE验证设计可用，QFX5252用于Scale-Up，QFX5250用于Scale-Out；施耐德设施参考设计可用</td><td>OEM商业化证据增强；无交付数量、端口映射、价格</td></tr>
+<tr><td>中兴OEX</td><td>ODCC公开管理系统与结构规范项目，涉及AIB SPM实践</td><td>立项而非标准完成；新增管理与维护成本维度</td></tr>
+<tr><td>NVIDIA NVL</td><td>12月1日公布Kyber Galaxy轨道版NVL72及鸿海DSX POD制造计划</td><td>2027轨道部署规划；不修改地面NVL72拓扑或功率</td></tr>
+<tr><td>华为CloudMatrix/Atlas</td><td>本周未核实新增系统规格、交付量或报价</td><td>维持9月960E历史基线</td></tr>
+<tr><td>百度天池</td><td>本周未核实1024卡新拓扑、功率、交付或报价</td><td>维持11月12日发布、2027上市规划；HBD边界未知</td></tr>
+</tbody></table>
+<h2>三、阿里云：从SNPO展示走向灰度部署</h2><p>ODCC于12月2日公开11月26日会议摘要。阿里云报告AL128已量产并规模部署，AL64采用分布式SNPO并进入灰度；6.4T属于后续演进计划。方升5.0立项目标为单柜Scale-Up最多144卡、GPU TBP 3500W、单柜650kW，并引入UAM、跨柜SNPO和800V HVDC。不能把这些目标当成AL144现有量产实测，也不能据此推断跨柜HBD大小、交换级数、单GPU光带宽或光源FRU。</p>
+<p>条件推演：若144卡均为3500W且同时达到TBP，GPU合计504kW，占650kW目标的77.5%，余146kW供其他负载及损耗；前提是功率口径一致。若650kW全部由800V直流母线承载，理想电流812.5A；54V对应约12037A，电流比14.8。实际分支、转换效率、冗余及保护设计另计，不能由此直接推算铜排成本。若全部650kW由水带走且温升10K，按比热4.186kJ/(kg·K)，理想流量约932L/min；实际液冷捕获率和冷却液性质未知。</p>
+<h2>四、AMD Helios：OEM交付与网络、设施联合验证</h2><p>12月2日AMD与HPE公告确认HPE进入Helios出货厂商行列；HPE明确其QFX5252交换Tray验证方案当日可用，QFX5250承担Scale-Out，配合Vulcano NIC及MRC。施耐德ANSI/IEC设施参考设计亦已可用；网络AIOps计划2027年一季度、CPU液冷Helion机柜计划二季度。不能把后两者记为已交付，也不能由网络产品名称推断UALink端口数或交换级数。</p><p>历史对照：9月30日HPE宣布Vultr订单总额12亿美元，未公开可归一化的机柜数量及完整服务范围，不能计算每GPU采购价。72 GPU参考架构与本周OEM方案应分别记录；液冷设施、网络软件、服务和备件应独立核价。</p>
+<h2>五、中兴与NVIDIA</h2><p>ODCC公开中兴OEX管理系统规范项目及服务器结构规范研究。其价值是把故障定位、资产管理、维护路径和批量交付纳入比较；目前没有MTTR、现场故障率或新HBD数据。NVIDIA 12月1日GTC Washington公布与SpaceX合作的Kyber Galaxy，计划2027年部署，并公布鸿海休斯敦DSX POD制造安排。轨道版是特殊环境设计，不能外推地面机柜的散热、供电和成本。</p>
+<h2>六、成本模型与验证</h2><p>统一互联成本口径为（交换芯片及板卡+光引擎+光源+线缆+连接器+测试+备件）/加速卡数；全生命周期另计供电转换、冷却、部署、维护及业务停机损失。比较须统一单向/双向带宽、HBD与集群边界、负载及SLO。本周没有足够公开BOM或价格，不输出美元排名。</p><ol><li>AL64：核实灰度规模、光引擎速率/数量、链路FIT、光源位置及MTTR；AL144目标与实际样机分开。</li><li>Helios：核实QFX5252端口映射、实际交付及液冷验收、OEM报价范围。</li><li>OEX及其他竞品：核实管理规范正文、故障恢复指标、Atlas和天池实际交付及功率数据。</li></ol>
+<h2>七、公开来源</h2><ul><li><a href="https://www.odcc.org.cn/news/p-2128047359615897601.html">ODCC，2026-12-02（会议11-26）</a></li><li><a href="https://www.hpe.com/us/en/newsroom/press-release/2026/12/hpe-and-amd-accelerate-open-at-scale-ai-infrastructure-solutions.html">HPE，2026-12-02</a></li><li><a href="https://newsroom.amd.com/news/amd-hpe-accelerate-ai-deployment-enterprise-modernization/">AMD，2026-12-02</a></li><li><a href="https://www.hpe.com/us/en/newsroom/press-release/2026/09/hpe-secures-its-first-amd-helios-order-in-12-billion-deal-with-vultr.html">HPE历史订单，2026-09-30</a></li><li><a href="https://blogs.nvidia.com/blog/ian-buck-gtc-dc-26/">NVIDIA，2026-12-01</a></li><li><a href="https://www.huawei.com/cn/news/2026/9/hc-ascend960-supernode">华为历史基线，2026-09-17</a></li><li><a href="https://www.news.cn/tech/20261112/2241773a6d474756811071b96b2c0622/c.html">新华网百度历史发布，2026-11-12</a></li></ul><p>局限：会议摘要并非完整PPT或独立验收报告；未发现新证据不代表没有研发进展。仅使用公开资料。</p></article></body></html>
