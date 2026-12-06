@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月7日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.75;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}article{overflow-wrap:anywhere}h1{line-height:1.25}h2{margin-top:2em;line-height:1.35}a{color:inherit;text-decoration:underline}section{margin-block:2rem}footer{margin-top:3rem;border-top:1px solid currentColor;padding-top:1rem;opacity:.8}</style></head><body><article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月7日</h1>
+<p><strong>结论先行：</strong>过去24小时未检索到新的芯片、NPO或800VDC量产级首发，但re:Invent会后资料中有两项此前主日报尚未覆盖、且会改变系统架构的变化：OpenAI模型通过AWS AI Factories进入客户自有数据中心，使“公有云API”扩展为“云厂商运营的本地专属AI基础设施”；Amazon Ergo与Trainium3SR则把1.1T MoE模型、Prefill加速器和SRAM Decode芯片做成同一优化系统。两者共同说明，模型交付位置和P/D硬件分工正在成为AI基础设施的一级设计变量。</p>
+
+<section>
+<h2>1. OpenAI模型通过AWS AI Factories进入客户机房：云服务边界从Region延伸到客户数据中心</h2>
+<p><strong>发生/发布日期：</strong>2026-12-01，AWS re:Invent｜<strong>证据属性：</strong>OpenAI与AWS正式宣布；具体硬件规模、拓扑和价格未公开。</p>
+<p><strong>新变化是什么：</strong>OpenAI与AWS宣布，通过Amazon Bedrock和AWS AI Factories把OpenAI前沿模型部署到客户自己的数据中心。AWS在客户机房交付并全托管专属AI基础设施，推理的Prompt与Response在客户安全边界内处理，客户继续使用与AWS Region一致的Bedrock API。AWS FAQ称AI Factory可组合Trainium或NVIDIA GPU、专用网络和高性能存储；在数据中心准备并交付给AWS后，典型部署时间约3—6个月，具体取决于配置与部件供应。</p>
+<p><strong>为什么发生：</strong>政府、金融和受监管企业既希望使用前沿模型及托管API，又要求数据驻留、物理隔离和主权控制。单纯“把权重卖给客户”会把集群构建、模型生命周期、容量和安全运维转嫁给客户；纯公有云又无法覆盖所有合规边界。</p>
+<p><strong>计算/数据特征如何变化：</strong>训练、微调和推理容量以专属Pod进入客户园区，数据路径从“客户机房—云Region”缩短为本地处理，但模型更新、控制面、监控和服务SLA仍由AWS管理。容量规划不再只是GPU数量，还包括模型版本、租户范围、数据驻留边界、Bedrock服务依赖及现场扩容周期。</p>
+<p><strong>触碰哪项技术边界：</strong>真正边界是责任划分：客户负责场地、电力、冷却和物理接入到什么层级，AWS负责哪些机架、网络、存储与软件故障；控制面元数据是否离开现场；模型更新、审计和紧急回滚如何执行。官方尚未披露Scale-Up域、机柜功率、网络过订阅、存储带宽或现场MTTR，因此不能把“专属”理解为已公开的固定硬件BOM。</p>
+<p><strong>可能催生的硬件/架构：</strong>标准化AI Factory Pod、可选Trainium/NVIDIA计算域、独立管理与数据平面、客户侧HSM/密钥、主权网络出口、现场备件和远程运维边界将成为一套可复制产品。云基础设施竞争会由Region规模扩展为“多快把云级AI栈放进客户机房并持续运营”。</p>
+<ul>
+<li>OpenAI官方，2026-12-01：<a href="https://openai.com/index/openai-aws-reinvent-2026/">https://openai.com/index/openai-aws-reinvent-2026/</a></li>
+<li>AWS AI Factories FAQ：<a href="https://aws.amazon.com/about-aws/global-infrastructure/ai-factories/faqs/">https://aws.amazon.com/about-aws/global-infrastructure/ai-factories/faqs/</a></li>
+<li>AWS Bedrock OpenAI产品页：<a href="https://aws.amazon.com/bedrock/openai/">https://aws.amazon.com/bedrock/openai/</a></li>
+</ul>
+</section>
+
+<section>
+<h2>2. Amazon Ergo＋Trainium3SR把Prefill与Decode分工推进到异构芯片级</h2>
+<p><strong>发生/发布日期：</strong>2026-12-01｜<strong>证据属性：</strong>模型规格与性能为AWS公开数据；Trainium3SR处于有限预览，尚无独立生产验证。</p>
+<p><strong>新变化是什么：</strong>Amazon Ergo是1.1T总参数、每Token激活55B参数的MoE开放权重模型，支持1M上下文和最高128K输出。AWS标准Bedrock服务声称超过400输出Token/s；Turbo模式将Trainium3用于Prefill、专用SRAM芯片用于Decode，最高达到2200输出Token/s。Trainium3SR以一个集成推理栈连接两类芯片、同一高速Scale-Out网络和同一SDK。</p>
+<p><strong>为什么发生：</strong>Prefill主要受矩阵计算与上下文处理限制，而Decode逐Token反复读取权重与KV，更容易受内存带宽限制。若在一颗芯片上同时堆大量计算和足以容纳Decode工作集的SRAM，会牺牲面积、成本及训练/Prefill效率；专用Decode芯片允许分别优化两个阶段。</p>
+<p><strong>计算/数据特征如何变化：</strong>1.1T MoE虽然每Token只激活55B参数，但超长上下文会扩大KV与调度压力。P/D硬件分离后，容量模型需要分别计算Prefill Token/s、Decode OTPS、KV容量、跨芯片/跨节点传输和两阶段排队，而不能用单一GPU利用率描述。</p>
+<p><strong>触碰哪项技术边界：</strong>2200 OTPS是AWS在Ergo上的厂商结果，Turbo模式价格未公布，也未公开并发数、上下文长度、输出长度、精度、SRAM容量、P/D配比和尾时延。峰值单流速度不能直接推导多租户吞吐或每任务成本。开放权重也不代表自建硬件能够复现Trainium3SR性能。</p>
+<p><strong>可能催生的硬件/架构：</strong>未来推理机架可能不再是同构加速器阵列，而是Prefill计算池、SRAM Decode池和独立KV层组成的异构系统；调度器按上下文长度、Batch、延迟SLO和模型活跃参数动态分配两类芯片。接口设计需要明确KV所有权、阶段切换带宽、失败重试及P/D局部性。</p>
+<ul>
+<li>Amazon Ergo产品规格：<a href="https://aws.amazon.com/products/ergo/">https://aws.amazon.com/products/ergo/</a></li>
+<li>AWS Ergo Service Card，2026-12-01：<a href="https://docs.aws.amazon.com/ai/responsible-ai/amazon-ergo/overview.html">https://docs.aws.amazon.com/ai/responsible-ai/amazon-ergo/overview.html</a></li>
+<li>AWS技术公告：<a href="https://aws.amazon.com/blogs/aws/aws-builds-for-more-ambitious-agents/">https://aws.amazon.com/blogs/aws/aws-builds-for-more-ambitious-agents/</a></li>
+<li>AWS Trainium3SR：<a href="https://aws.amazon.com/ai/machine-learning/trainium/">https://aws.amazon.com/ai/machine-learning/trainium/</a></li>
+<li>Amazon芯片说明：<a href="https://www.aboutamazon.com/news/aws/aws-trainium3sr-ai-inference-chip">https://www.aboutamazon.com/news/aws/aws-trainium3sr-ai-inference-chip</a></li>
+</ul>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<ul>
+<li><strong>re:Invent 2026会后：</strong>本期已从大会总结进一步核到AI Factories与Trainium3SR原始产品资料；NET407 EFA/OpenAI完整深潜仍未在公开检索中出现，继续等待录播与PPT。</li>
+<li><strong>OCP 2026补扫：</strong>官方目录继续提供Scale-Up光可靠性、外置光源、448G Co-Packaged Copper、直接中压转800VDC等材料入口；IPEC可插拔NPO研讨会聚焦系统级带宽、能效、时延和供应链，但尚未获得统一的FRU、MTTR或全生命周期成本量化表，不更新当前NPO基线。入口：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/co-located-events/">https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/co-located-events/</a></li>
+<li><strong>未来90天：</strong>继续关注2月OCP技术活动、DesignCon及3月初进入窗口的OFC会前议程；重点问题保持为224/448G通道、NPO现场更换、800VDC保护及1MW级机柜维护。</li>
+</ul>
+<p><strong>云栖/阿里跟踪：</strong>今天04:00发布的竞品周报已收录AL64 SNPO灰度部署、AL128量产及下一代650kW机柜目标等公开信号；为避免重复，本日报不再展开，详见<a href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/competitor-cost-feed.xml">竞品与成本RSS</a>。未发现12月6日当天新的阿里官方规格修订。</p>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<ul>
+<li><strong>主日报：</strong>feed.xml可达、XML有效、ttl=15，写前最新一期为12月6日，归档可达。</li>
+<li><strong>竞品与成本周报：</strong>12月7日04:00已正常运行、写入RSS并完成GitHub回读；此前缺期疑点已结束，本期归档可达。</li>
+<li><strong>技术预警：</strong>12月6日运行完成；未确认新增突破而未发item，属于条件未触发。</li>
+<li><strong>下一代架构专题：</strong>12月5日报告已生成，但运行结果仍明确称未完成GitHub写入；RSS停在11月21日，属于运行完成但发布未完成。</li>
+<li><strong>AI Memory：</strong>12月4日运行完成但未完成Notion及RSS写入；RSS停在11月20日且最新item仍指向11月13日归档。</li>
+</ul>
+<p>五个既有RSS文件均可达且XML结构有效，现有最近文章归档链接均可达。本检查只验证GitHub源站与可获取任务记录，不能判断第三方阅读器缓存延迟。</p>
+</section>
+
+<footer><p>资料截点：2026-12-07 05:00（北京时间）。仅使用公开来源；实证、厂商目标和分析推断已分开标注。</p></footer>
+</article></body></html>
