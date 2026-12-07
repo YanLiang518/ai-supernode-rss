@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI算力架构前沿简报｜2026年12月8日</title>
+<style>
+:root{color-scheme:light dark}
+body{max-width:900px;margin:0 auto;padding:24px;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+article{overflow-wrap:anywhere}
+h1{line-height:1.25}
+h2{margin-top:2rem;line-height:1.35}
+a{color:inherit;text-decoration:underline}
+li{margin:.4rem 0}
+footer{margin-top:2.5rem;border-top:1px solid;padding-top:1rem}
+</style>
+</head>
+<body>
+<article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月8日</h1>
+<p><strong>结论先行：</strong>过去24小时没有检索到足以改写芯片量产路线的新产品首发；但刚公开的GTC Washington录播补出了三组此前主日报未覆盖、且会改变系统设计边界的原始参数：NVIDIA把NVLink Scale-Up域从72 GPU指向576与1152 GPU，并称Vera Rubin跨Scale-Out网络需要每GPU 1.6 Tb/s；同时首次明确CMX/STX上下文存储层可把可重算KV Cache放在本地SSD与通用网络存储之间，避免传统副本；另一场演讲给出Vera Rubin 45°C进水、约55°C出水的暖水冷却目标。它们共同说明，下一代AI工厂的一级变量正在从“GPU数量”转向<strong>域规模、上下文数据寿命和设施热力边界</strong>。</p>
+
+<section>
+<h2>1. Scale-Up域从72 GPU走向576/1152 GPU：CPO被放到“出柜”边界，Scale-Out升至1.6 Tb/s/GPU</h2>
+<p><strong>发生/发布日期：</strong>2026-12-03，NVIDIA GTC Washington D.C.演讲；录播于12月上旬公开｜<strong>证据属性：</strong>厂商路线图与系统设计声明，非第三方生产实测。</p>
+<p><strong>新变化是什么：</strong>NVIDIA网络负责人在《Architecting Networks at Gigascale》中表示，当前72 GPU的NVLink单元将向576和1152 GPU扩展，Scale-Up域因此跨出单机柜；“一旦走出机柜”开始引入CPO。演讲同时称，Vera Rubin的Scale-Out网络需要向数十万GPU提供每GPU 1.6 Tb/s，带宽约为NVLink域的十分之一。</p>
+<p><strong>为什么发生：</strong>更大的Tensor Parallel、Expert Parallel和推理上下文共享希望把更多GPU保持在低时延、高带宽语义下；但单柜的铜线距离、连接器密度、交换ASIC I/O、功率与散热无法等比例扩张。域跨柜后，电互连的插损和线缆体积先于计算需求成为边界。</p>
+<p><strong>计算/数据特征如何变化：</strong>72→576→1152并非简单增加端口。Collective的参与者数、故障面、布线距离与多级交换Hop同时上升；Scale-Out每GPU 1.6 Tb/s若扩展到十万卡，要求超高双向吞吐、稳定拥塞控制和作业级路径隔离。训练All-Reduce、MoE All-to-All与Decode小消息的最佳拓扑也不会完全相同。</p>
+<p><strong>触碰哪项技术边界：</strong>边界从交换芯片端口数推进到光电封装、光源可维护性、链路遥测和系统可用性。官方没有在该录播中公开576/1152域的完整拓扑、交换层数、无阻塞比、链路冗余、端到端时延或CPO FRU/MTTR，因此不能把“1152”当作已交付产品规格，也不能从1.6 Tb/s直接推导有效集体通信带宽。</p>
+<p><strong>可能催生的硬件/架构：</strong>更可能出现“柜内铜/短距电互连＋跨柜CPO/NPO”的分层Scale-Up域；同时把Scale-Up、Scale-Out、存储与管理网按故障域解耦。硬件评估需从单端口Gb/s转向每GPU注入、Collective有效带宽、光源与光引擎可更换边界、降级运行比例和修复时间。</p>
+<ul>
+<li>NVIDIA GTC录播（含逐字稿），2026-12-03：<a href="https://www.nvidia.com/en-us/on-demand/session/gtcdc26-dc61318/">https://www.nvidia.com/en-us/on-demand/session/gtcdc26-dc61318/</a></li>
+<li>GTC基础设施议程：<a href="https://www.nvidia.com/gtc/sessions/infrastructure/">https://www.nvidia.com/gtc/sessions/infrastructure/</a></li>
+</ul>
+</section>
+
+<section>
+<h2>2. CMX/STX把KV Cache变成独立“上下文存储”：可丢失、可重算，因此不必照搬通用存储副本</h2>
+<p><strong>发生/发布日期：</strong>2026-12-03，同一GTC网络架构演讲｜<strong>证据属性：</strong>NVIDIA公开架构说明；容量、吞吐、延迟和产品可用时间未披露。</p>
+<p><strong>新变化是什么：</strong>演讲把推理上下文的数据路径分成GPU HBM、主机内存、本地SSD、CMX/STX上下文层和通用网络存储。NVIDIA称CMX/STX位于本地SSD与传统网络存储之间，由GPU服务器与JBOF侧的BlueField DPU运行存储框架；对于丢失后可重新计算的KV Cache，不再为SSD故障保留传统副本，从而减少服务器、容量和功耗。</p>
+<p><strong>为什么发生：</strong>Agent、多轮对话和长上下文让KV Cache从节点内临时对象变成跨请求复用的数据集。通用存储强调持久性、强保护和副本，但KV的经济价值取决于“重算成本是否低于复制与长期占用成本”。用数据库级持久性保护所有KV，会浪费容量、网络和电力。</p>
+<p><strong>计算/数据特征如何变化：</strong>存储层需要识别数据寿命与重算成本：热KV留在HBM/DRAM，温KV落在本地SSD或CMX/STX，真正不可丢失的模型、检查点和业务数据仍进入持久存储。调度器还必须知道KV属于哪个模型版本、租户和会话，并在节点迁移、GPU故障或扩缩容时重新定位。</p>
+<p><strong>触碰哪项技术边界：</strong>无副本降低容量与能耗，却把故障代价转化为重算GPU时间和首Token延迟。边界因此不是“能否存下”，而是故障概率×重算成本、跨层搬运带宽、租户隔离、加密与一致性。官方尚未给出CMX/STX介质、每GPU容量、吞吐、尾时延或故障恢复数据，也没有证明所有KV都适合无副本。</p>
+<p><strong>可能催生的硬件/架构：</strong>推理集群会增加专用Context Fabric、DPU存储处理器和“可重算对象”语义；KV管理从推理框架内部功能上升为机架级服务。容量规划需同时计入HBM命中率、SSD耐久度、网络搬运、重算Token成本和SLO，而非只比较原始TB与GB/s。</p>
+<ul>
+<li>NVIDIA GTC录播（06:54起讨论Context Scale）：<a href="https://www.nvidia.com/en-us/on-demand/session/gtcdc26-dc61318/">https://www.nvidia.com/en-us/on-demand/session/gtcdc26-dc61318/</a></li>
+</ul>
+</section>
+
+<section>
+<h2>3. Vera Rubin瞄准45°C进水、约55°C出水：液冷目标从“带走热量”转向“扩大干冷与零蒸发运行区间”</h2>
+<p><strong>发生/发布日期：</strong>2026-12-01，NVIDIA GTC Washington D.C.演讲；录播于12月上旬公开｜<strong>证据属性：</strong>NVIDIA设计目标和气候适用性判断，非全年PUE/WUE实测。</p>
+<p><strong>新变化是什么：</strong>NVIDIA在全栈平台演讲中称，Vera Rubin已优化为最高45°C进水、约55°C出水。厂商据此判断，在美国大部分地区可使用干式冷却器而无需蒸发水，实现“零用水冷却”。</p>
+<p><strong>为什么发生：</strong>高功率机架使冷却塔、水资源许可和冷站电力成为建设周期约束。提高冷却水温差与供水温度，可降低对压缩机制冷和蒸发冷却的依赖，并提高废热回收的温度品位。</p>
+<p><strong>计算/数据特征如何变化：</strong>计算负载的瞬态功率和热流密度不再只影响芯片温度，也影响园区是否能在不同气候工况下保持干冷。设施模型需要把IT负载曲线、冷板压降、流量、室外湿球/干球温度和热交换余量联合计算。</p>
+<p><strong>触碰哪项技术边界：</strong>45°C入口会压缩芯片结温、冷板、TIM、泵和局部热点的热阻预算；55°C回水提高热应力并改变材料、密封和维护要求。“美国大部分地区”是厂商概括，并非所有地点、所有小时和所有冗余工况都能零蒸发；录播未公开具体环境边界、负载率、PUE/WUE或故障工况。</p>
+<p><strong>可能催生的硬件/架构：</strong>暖水冷板、CDU与干冷器协同设计，按气候区选择冗余冷却，利用55°C回水做热回收，并把热工遥测纳入GPU调度。采购指标应增加允许进水温度、满载ΔT、泵功、全年干冷小时占比和N+1失效时的降额策略。</p>
+<ul>
+<li>NVIDIA GTC录播（29:35起给出45°C/55°C参数）：<a href="https://www.nvidia.com/en-us/on-demand/session/gtcdc26-dc61119/">https://www.nvidia.com/en-us/on-demand/session/gtcdc26-dc61119/</a></li>
+<li>GTC 2026会话目录：<a href="https://www.nvidia.com/gtc/dc/session-catalog/?keyThemes=Infrastructure">https://www.nvidia.com/gtc/dc/session-catalog/?keyThemes=Infrastructure</a></li>
+</ul>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<ul>
+<li><strong>OCP 2026会后：</strong>官方Recorded Content页现可定位OpenCPX可插拔NPO、224/448G互连、NPO/CPO Scale-Up、800VDC保护与1MW+机柜母排等录播/PPT入口；页面未给出各文件首次上传时间，因此本期只把可直接核验的GTC新参数写入正文，不把OCP旧会期材料包装成新发布。入口：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/</a></li>
+<li><strong>未来90天：</strong>DesignCon 2027定于2月2—4日，重点跟踪224/448G SerDes、连接器与通道损耗；OFC 2027技术会议3月7—11日，已进入90天窗口，重点跟踪CPO/NPO、外置光源、可靠性和448G光电接口。NVIDIA GTC 2027为3月14—18日，尚在窗口外约一周，先保留预警位。</li>
+<li><strong>需要继续追问：</strong>576/1152 GPU域的拓扑与故障隔离；CPO光源及光引擎FRU/MTTR；CMX/STX容量、无副本策略与重算SLO；45°C进水在不同气候区的全年PUE/WUE。</li>
+</ul>
+<p><strong>云栖/阿里跟踪：</strong>本轮未发现AL144、AL64 SNPO或ALink在12月7日出现新的官方规格修订；继续沿用12月7日竞品周报已核验的“AL64 SNPO灰度部署、AL128量产、下一代650kW机柜目标”等基线，不重复包装为今日新闻。参见<a href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/competitor-cost-feed.xml">竞品与成本RSS</a>。</p>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<ul>
+<li><strong>主日报：</strong>写前feed.xml可达、结构完整、ttl=15，最新一期为12月7日，归档可达；未超过36小时。</li>
+<li><strong>技术预警：</strong>12月7日运行完成，明确因未确认新突破而未创建item，属于条件未触发，并非停跑；RSS最近item为10月27日，归档可达。</li>
+<li><strong>竞品与成本周报：</strong>12月7日已发布并回读通过，RSS和当期归档可达。</li>
+<li><strong>下一代架构专题：</strong>12月5日任务已运行且报告已形成，但结果明确称尚未完成GitHub写入；RSS仍停在11月21日，属于“运行完成但发布未完成”的明确异常。</li>
+<li><strong>AI Memory：</strong>12月4日任务已运行，但结果明确称尚未完成Notion与RSS写入；RSS仍停在11月20日，属于“运行完成但发布未完成”的明确异常。</li>
+</ul>
+<p>五个RSS文件在源仓库均可读取，现有最新item对应的归档文件均可读取。本检查只能判断GitHub源文件与可获取的任务记录，不能判断第三方阅读器或Follow缓存延迟。</p>
+</section>
+
+<footer><p>资料截点：2026-12-08 05:00（北京时间）。仅使用公开来源；厂商声明、公开事实与分析推断已分开标注。</p></footer>
+</article>
+</body>
+</html>
