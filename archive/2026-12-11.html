@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI算力架构前沿简报｜2026年12月11日</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0 auto;max-width:920px;padding:1.25rem;line-height:1.75;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+article{overflow-wrap:anywhere}
+h1,h2{line-height:1.3}
+section{margin-block:2rem}
+a{color:inherit;text-decoration:underline}
+strong{font-weight:700}
+</style>
+</head>
+<body><article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月11日</h1>
+<p><time datetime="2026-12-11T05:00:00+08:00">2026年12月11日 05:00（北京时间）</time></p>
+<p><strong>范围说明：</strong>过去24小时未发现足以单独改变系统架构基线的可信新产品发布。本期不凑数，选取两项OCP 2026会后原始材料补扫结果；它们是10月会议披露、12月11日完成核验的工程线索，不包装成当日新品。</p>
+
+<section>
+<h2>一、800VDC从“方向”进入600kW侧挂电源系统设计，但保护与维护仍是落地边界</h2>
+<p><strong>新变化（公开实证）：</strong>OCP 2026官方录播与资料目录收录“Implementing OCP LVDC Frameworks with a 600kW, 800VDC Sidecar Power System Design”，演讲者来自Siemens与Skeleton Technologies；同一电源分论坛还并列讨论±400V/800V板上供电、端到端800VDC性能要求、2线/3线接地与故障行为、DC电弧、固态断路器以及最高1500V低压直流。这里可以确认的是“600kW、800VDC、Sidecar”这一公开设计对象和议题组合，不能据此宣称已经规模量产。</p>
+<p><strong>为什么发生：</strong>单柜/侧挂单元功率进入数百千瓦后，低压大电流铜耗、母排截面、连接器温升与机柜内电源空间成为约束。OCP对2026议程的官方说明进一步把800VDC/1500VDC、1MW+机柜、直接到服务器供电、储能与故障保护列为同一系统问题。</p>
+<p><strong>计算与数据特征：</strong>训练、推理和Agent集群的功率不只高，而且随同步Collective、批处理和KV命中变化产生快速负载摆动。600kW设计点意味着电源架构必须同时处理稳态效率、瞬态支撑、短路能量与业务不中断维护，而不是只比较额定转换效率。</p>
+<p><strong>技术边界：</strong>800VDC降低同功率电流，但不会自动解决绝缘配合、接地、弧光、选择性保护、储能隔离和现场FRU。若Sidecar本身成为共享故障域，单个保护动作可能跨越多个机柜或计算域。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>后续验收应把电源故障域与Scale-Up/Scale-Out故障域对齐；至少验证分段母线、固态断路器动作时间、储能保持时间、旁路/隔离、带电维护边界和单Sidecar故障后的剩余算力。公开材料尚未给出可独立核验的效率曲线、短路电流、保护时序、冗余拓扑或MTTR，因此不做TCO结论。</p>
+<p><strong>证据：</strong><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Global Summit官方录播/PPT目录（会议日期：2026-10-12至15；本期核验：2026-12-11）</a>；<a href="https://www.opencompute.org/news/explore-22-tracks-at-the-2026-ocp-global-summit/">OCP 2026 22个技术Track官方说明（2026年10月）</a>。</p>
+</section>
+
+<section>
+<h2>二、448G把高速I/O热设计推向“500W级独立液冷子系统”</h2>
+<p><strong>新变化（公开实证）：</strong>OCP 2026官方Cold Plate议程收录“Cooling the 448G Frontier: Thermal Architecture for 500 W-Class HSIO Using Direct-to-Chip”。同一官方目录还收录224G AEC、448G铜/光互连、12.8T slow-and-wide VCSEL、短距Scale-Up光接口和NPO/CPO可靠性演讲。可以确认的是：业界已把448G高速I/O作为最高500W级、需要Direct-to-Chip液冷的独立热设计对象；“500W级”是演讲设计范围，不是所有448G端口或单颗SerDes的通用功耗。</p>
+<p><strong>为什么发生：</strong>从224G向448G每lane推进时，SerDes、Retimer/DSP、连接器、封装与短距铜缆的损耗预算同步收紧。即使链路数量减少，均衡、FEC、封装走线和高密度端口集中产生的热流密度仍可能上升。</p>
+<p><strong>计算与数据特征：</strong>Scale-Up中的小消息Collective与Decode同步对固定时延敏感，不能随意用更深FEC、更多Retimer或更长铜链路换取可达性；另一方面，128/512/1000+端点会把单链路的小幅功耗和失效率放大到系统级。</p>
+<p><strong>技术边界：</strong>当HSIO冷却进入Direct-to-Chip回路，网络/互连不再是“机箱附属部件”，而与GPU冷板、CDU、泵、冷却液洁净度及维护窗口共享基础设施。冷却故障可能同时削弱计算与Fabric，形成共因故障。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>应把互连热设计加入网络选型：比较每有效Gb/s墙上功耗、端口热点、冷板压降、泵功、泄漏隔离、FRU可达性以及降频/链路降级策略。448G铜、NPO与CPO的判断应使用同一生命周期模型，不能只按pJ/bit或面板带宽排序。官方目录尚不足以证明500W方案已量产，也未公开完整热阻、流量、进出水温和维护工时。</p>
+<p><strong>证据：</strong><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Global Summit官方录播/PPT目录（会议日期：2026-10-12至15；本期核验：2026-12-11）</a>。</p>
+</section>
+
+<section>
+<h2>三、会议雷达与持续跟踪</h2>
+<ul>
+<li><strong>DesignCon 2027：</strong>2027-02-02至04，Santa Clara；处于未来90天窗口。重点追踪448G通道、封装/连接器、FEC/BER、热设计与可制造性。<a href="https://www.designcon.com/faqs/">官方日期与FAQ</a></li>
+<li><strong>OFC 2027：</strong>技术会议2027-03-07至11，展览03-09至11，Los Angeles；处于未来90天窗口。作者通知期为2026-12-14至18，下一轮将重点核对Scale-Up光互连、NPO/CPO、外置光源、可靠性和400G/lane议程变化。<a href="https://www.ofcconference.org/program/schedule-at-a-glance">官方日程与重要日期</a></li>
+<li><strong>SC26会后：</strong>2026-11-15至20，仍在过去30天窗口；本期未发现需要替换既有基线的新修订。云栖2026 AL144/AL64/SNPO/ALink也未发现12月10日新增的官方规格或部署修订。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>主日报：</strong>feed.xml可达、RSS 2.0/XML结构检查通过、ttl=15、90个item；最新为2026-12-10，归档可达。</li>
+<li><strong>技术预警：</strong>任务2026-12-10已完成，明确因未达到突破门槛而未发布新item；RSS最新仍为2026-10-27，属于“条件预警无变化未发”，不是已证实故障。</li>
+<li><strong>竞品与成本周报：</strong>任务最近一期2026-12-07完成，RSS与归档均可达。</li>
+<li><strong>下一代架构专题：</strong>2026-12-05任务已形成报告，但结果明确写明未完成GitHub发布核验；RSS仍停在2026-11-21。属于“运行完成但发布未完成”的明确异常。</li>
+<li><strong>AI Memory：</strong>2026-12-04任务已运行，但结果明确写明未完成Notion/RSS写入；RSS仍停在2026-11-20。本周任务尚未到2026-12-11 17:00执行时点，当前只报告既有发布缺口。</li>
+</ul>
+<p><strong>系统告警：</strong>下一代架构专题与AI Memory均存在已确认的发布闭环缺口；本次只读检查，未修改其他任务。</p>
+</section>
+
+<section>
+<h2>五、证据边界</h2>
+<p>“600kW/800VDC Sidecar”和“500W-Class HSIO Direct-to-Chip”均来自OCP官方会议目录及演讲标题，属于公开的一手会议材料；它们证明工程问题已经进入具体设计范围，但不等于量产、部署规模、效率、FIT、MTTR或全生命周期成本已被独立验证。本文把已公开事实、厂商/演讲目标与分析推断分别标注。</p>
+</section>
+</article></body>
+</html>
