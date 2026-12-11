@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月12日</title>
+<style>:root{color-scheme:light dark}body{margin:0 auto;max-width:920px;padding:1.25rem;line-height:1.75;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}article{overflow-wrap:anywhere}h1,h2{line-height:1.3}section{margin-block:2rem}a{color:inherit;text-decoration:underline}strong{font-weight:700}</style></head><body><article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月12日</h1>
+<p><time datetime="2026-12-12T05:00:00+08:00">2026年12月12日 05:00（北京时间）</time></p>
+<p><strong>本期结论：</strong>过去24小时确认两项会改变系统边界的公开增量：液冷从GPU/交换芯片延伸到110kW电源转换组件；开放Scale-Up/Scale-Out网络能力开始以可授权Silicon IP进入3nm/4nm客户芯片项目。两项均来自厂商一手披露，尚不能等同于大规模量产或跨厂商互操作验证。</p>
+
+<section>
+<h2>一、110kW电源架也进入液冷回路：机柜热管理从“冷计算”走向“冷供电”</h2>
+<p><strong>新变化（厂商实证与目标）：</strong>MEGMEET于2026-12-10公开其面向NVIDIA MGX生态的2U、110kW全液冷密封电源架，由6个18.5kW模块组成，输出54VDC。厂商把它与3U、110kW风冷架对比，宣称功率密度由约37kW/U提高到55kW/U、提升近50%。模块和Shelf均配置漏液检测，信号进入PMC，可触发保护性关断并通过Redfish上报。厂商同时展示800VDC从机柜、行级到设施级的演进目标，其中行级架构目标最高2MW/row；未来设施级方向是中压AC经固态变压器直接转换为800VDC。</p>
+<p><strong>为什么发生：</strong>GPU、Scale-Up交换和高速I/O进入全液冷后，仍依赖风扇的电源架会占用机柜U位、热通道能力和风冷基础设施，并成为继续提高机柜密度的短板。业务负载的快速功率摆动又要求电源转换、储能缓冲与冷却协同设计。</p>
+<p><strong>计算/数据特征：</strong>训练Collective、推理批处理和Agent任务并发会形成高峰值与快速变化的功率曲线。110kW电源架并非只要满足额定功率，还必须在部分负载、瞬态跃迁、单模块退出和漏液保护时维持业务SLO。</p>
+<p><strong>技术边界：</strong>把电源电子器件接入液冷回路，会减少风扇与热通道依赖，但增加冷板、软管、接头、漏液传感器、阀门和控制系统。若计算、网络和电源共享同一冷却回路，单次冷却故障可能同时破坏三个子系统，形成共因故障。厂商资料没有给出效率曲线、冷却流量/压降、热插拔状态、保护动作时间、独立FRU工时和现场MTTR。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>机柜设计需要把电源液冷作为独立故障域建模，验证模块级/架级漏液隔离、阀门分区、单模块下电后的剩余功率、PMC与BMC联动、Redfish事件时序，以及“电源可维护但计算不停机”的真实边界。2U/110kW和2MW/row均为厂商设计披露，不能直接外推为已交付规模。</p>
+<p><strong>原始证据：</strong><a href="https://en.megmeet.com/news/info/2356.html">MEGMEET：Liquid-Cooled Power Conversion and 800 VDC（发布日期：2026-12-10）</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026官方录播/PPT目录（会议：2026-10-12至15）</a>。</p>
+</section>
+
+<section>
+<h2>二、Ethernet Scale-Up与Ultra Ethernet变成可授权芯片IP：自研ASIC的网络门槛下降，但验证责任上移</h2>
+<p><strong>新变化（厂商实证）：</strong>Kalray于2026-12-10发布AI基础设施Silicon IP组合，包括Networking Engine、Ultra Ethernet、Ethernet Scale-Up和Design Acceleration。其当前Networking Engine宣称达到1.6Tb/s与8亿包/秒；Design Acceleration覆盖管理子系统、PCIe Gen6/7、DMA与硬件加速。厂商称相关IP已经进入4nm和3nm客户项目，并点名Bull下一代3nm基础设施组件将集成Networking Engine、Ultra Ethernet及部分设计加速IP。</p>
+<p><strong>为什么发生：</strong>云厂商、加速器创业公司和系统厂商希望自研AI NIC、DPU或互联ASIC，但完整开发Scale-Up内存语义、Scale-Out拥塞控制、包处理、PCIe与管理平面的成本和进度风险很高。把网络数据面拆成可组合IP，可把“从零造网络芯片”转为“集成、差异化与验证”。</p>
+<p><strong>计算/数据特征：</strong>MoE训练、分布式推理和多Agent服务同时要求大吞吐、小消息低时延、多路径、尾延迟控制及大量并发队列；Scale-Up与Scale-Out可能共享部分以太技术基础，却面对不同的内存语义、错误恢复和拥塞目标。</p>
+<p><strong>技术边界：</strong>1.6Tb/s和8亿包/秒只描述厂商当前网络引擎，并不证明Ethernet Scale-Up IP已经达到特定单lane速率、交换时延、无阻塞Radix、HBD规模或Collective性能。公开资料也没有给出与UALink/NVLink的对比、UEC版本符合性、FEC/BER、功耗、面积、软件栈和互操作测试结果。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>自研ASIC选型应从“是否拥有协议IP”转向“是否拥有系统验证能力”：需要对Scale-Up负载/存储语义、交换拥塞、故障恢复、PCIe一致性、管理面和跨供应商互操作做联合验证。IP复用缩短设计周期，但把系统级责任转移给SoC集成方；客户项目与量产芯片之间仍隔着流片、bring-up、协议一致性和集群验证。</p>
+<p><strong>原始证据：</strong><a href="https://www.kalrayinc.com/investors-information/financial-press-releases/?CLIENT=ACTUS-0-462&ID=ACTUS-0-101775">Kalray官方发布（发布日期：2026-12-10 17:45）</a>。</p>
+</section>
+
+<section>
+<h2>三、会议雷达</h2>
+<ul>
+<li><strong>DesignCon 2027：</strong>2027-02-02至04，仍处于未来90天窗口；重点追踪448G通道、封装/连接器、FEC、热设计和可制造性。<a href="https://www.designcon.com/faqs/">官方日期</a></li>
+<li><strong>OFC 2027：</strong>技术会议2027-03-07至11；作者通知将于2026-12-14至18发送，下一轮重点核对Scale-Up光互连、NPO/CPO、ELS、400G/lane和可靠性议程变化。<a href="https://www.ofcconference.org/program/schedule-at-a-glance">官方日程</a></li>
+<li><strong>OCP/SC/云栖：</strong>本期未发现需要替换既有HBD、NPO/FRU/MTTR、AL144/AL64/SNPO/ALink基线的新增官方修订；未把旧会期资料包装成今日新闻。</li>
+</ul>
+</section>
+
+<section>
+<h2>四、每日健康自检</h2>
+<ul>
+<li><strong>主日报：</strong>feed.xml可达，RSS 2.0、ttl=15、90个item；最新为2026-12-11，归档可达。</li>
+<li><strong>技术预警：</strong>2026-12-11任务正常完成，明确因未达到突破门槛而未新增item；RSS最新仍为2026-10-27，属于条件未触发，不是已证实发布故障。</li>
+<li><strong>竞品与成本周报：</strong>2026-12-07一期RSS及归档可达，周期内正常。</li>
+<li><strong>下一代架构专题：</strong>上一期2026-12-05报告已形成，但明确未完成GitHub发布；RSS仍停在2026-11-21。2026-12-12本周任务计划06:00执行，当前尚未到执行时点。</li>
+<li><strong>AI Memory：</strong>2026-12-11任务已完成，但结果明确写明未完成Notion/RSS发布；RSS仍停在2026-11-20，属于“运行完成但发布未完成”。</li>
+</ul>
+<p><strong>系统告警：</strong>下一代架构专题的既有发布缺口仍未关闭；AI Memory在2026-12-11再次完成研究但没有写入RSS。此次只读检查，未修改其他任务。</p>
+</section>
+
+<section>
+<h2>五、证据边界</h2>
+<p>MEGMEET和Kalray数字均为厂商公开披露：可以证明产品/设计与客户项目方向，但不能替代独立效率、FIT、MTTR、芯片面积功耗、协议互操作或大规模集群验收。本文的架构应对部分为基于公开事实的分析推断。</p>
+</section>
+</article></body></html>
