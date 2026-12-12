@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI算力架构前沿简报｜2026年12月13日</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;max-width:920px;margin:0 auto;padding:24px}
+article{overflow-wrap:anywhere}
+h1,h2{line-height:1.3}
+section{margin:2rem 0}
+a{color:inherit;text-decoration-thickness:.08em;text-underline-offset:.15em}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+</style>
+</head>
+<body>
+<article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月13日</h1>
+<p><time datetime="2026-12-13T05:00:00+08:00">2026年12月13日 05:00（北京时间）</time></p>
+<p><strong>本期结论：</strong>本轮确认两项足以改变系统边界的公开增量。第一，NVIDIA计划对部分区域云提供商采用“完整整机交付、全生命周期保有所有权、物理巡检与GPU身份/位置核验”的模式，算力平台由一次性设备采购进一步变成带持续合规控制面的托管资产。第二，OCP 2026会后资料补扫出现面向5,000+ GPU的单跳、多机柜Scale-Up方案，把128/512卡之后的扩展瓶颈从单纯交换带宽推向高基数、前面板高速I/O、光纤布线、故障域和控制面。前者是厂商即时商业目标，后者是公开技术方案，均不等同于已验证的大规模生产部署。</p>
+
+<section>
+<h2>一、NVIDIA把部分区域云交付改成“整机保有＋持续位置证明”</h2>
+<p><strong>新变化是什么：</strong>NVIDIA CEO Jensen Huang在2026-12-10提交给美国众议院情报委员会的开场陈述中表示，公司计划面向区域云提供商采用端到端合规商业模式：由NVIDIA提供完整、集成的计算系统，并在系统整个有用寿命内保留所有权；框架还包括定期物理检查、使用Fleet Intelligence核验GPU身份与位置、要求云商披露最终用户并取得必要许可。陈述称，Vera Rubin将立即开始在这一框架下向区域云提供商提供。此前NVIDIA在2026-11-30已宣布，非美国Neocloud必须使用Fleet Intelligence，并称该工具已覆盖超过10万块数据中心GPU。</p>
+<p><strong>为什么发生：</strong>高端GPU的价值已不只取决于芯片是否被合法销售，还取决于设备被部署在哪里、谁通过云端访问、生命周期内是否被转售或转移。传统“出货即完成”的设备销售流程无法持续回答这些问题，因此厂商把资产所有权、交付、现场核验、身份与位置遥测、最终用户许可合并成一条控制链。</p>
+<p><strong>计算/数据特征如何变化：</strong>算力租户仍以API或云实例消费GPU，但底层系统需要维护可审计的资产身份、地理位置、最终用户、许可状态与检查记录。运维数据从性能/故障遥测扩展到合规证据；区域云的调度、迁移、转售、维修换件和退役流程都可能新增控制点。</p>
+<p><strong>触碰的技术边界：</strong>软件报告的位置如果没有硬件信任根、设备身份和防篡改证明，容易与真实物理位置脱节；而持续可见性又会触碰多租户隐私、数据主权、断网运行、离线维修和跨境灾备边界。全生命周期保有所有权还把FRU换件、序列号继承、报废和二手流通纳入厂商责任域。</p>
+<p><strong>可能催生的硬件/架构：</strong>可信启动与远程证明、GPU/交换/DPU/基板统一设备身份、带签名的位置与机柜归属证明、Redfish/SPDM资产清单、不可篡改维护日志，以及将调度器与许可策略联动的合规控制面会更重要。<em>分析推断：</em>若该模式扩展，区域AI云的竞争单元将从“裸GPU容量”转向“可审计的整机资产＋持续合规服务”；但目前公开材料没有说明位置证明的实现机制、数据保留策略、远程停用能力或适用地区清单，不能把“核验位置”解读为已具备远程锁机。</p>
+<p><strong>证据分级：</strong>“保留所有权、物理检查、身份/位置核验、最终用户披露”为厂商公开目标；Fleet Intelligence覆盖超过10万GPU为厂商自述；对硬件信任根、调度器联动和商业竞争单元的判断为分析推断。</p>
+<ul>
+<li>原始来源（2026-12-10）：<a href="https://docs.house.gov/Committee/Calendar/ByEvent.aspx?EventID=119632">美国众议院委员会听证记录</a></li>
+<li>原始陈述PDF（2026-12-10）：<a href="https://www.courthousenews.com/wp-content/uploads/2026/12/jensen-huang-house-intel-cmte-opening-statement.pdf">Jensen Huang opening statement</a></li>
+<li>NVIDIA官方公告（2026-11-30）：<a href="https://nvidianews.nvidia.com/news/nvidia-announces-expanded-national-security-and-export-controls-compliance-programs">Expanded compliance programs</a></li>
+</ul>
+</section>
+
+<section>
+<h2>二、OCP会后补扫：5,000+ GPU单跳Scale-Up把“超节点”拆成计算架与网络架</h2>
+<p><strong>新变化是什么：</strong>OCP 2026 Global Summit的官方录播目录收录“Breaking up the Monolith — An Open Architecture for Multi-rack Scale-up Domain of 5000+ GPUs”。OCP官方录播说明提出：把GPU服务器的Scale-Up I/O全部引到前面板，通过线缆和高基数交换机而非固定背板，形成跨多机柜、单层、任意GPU一跳可达的5,000卡级域。方案方Eridu随后说明，新成立的OCP“Open Multi-rack Scale-up Domains”工作流目标是用开放标准支持数百至数千个异构xPU，并保持高带宽单跳互联。</p>
+<p><strong>为什么发生：</strong>稀疏MoE会把每个token路由到少量专家，解耦Prefill/Decode又会增加跨资源池状态移动。若专家或KV相关计算落在较慢的Scale-Out网络，额外跳数会放大尾延迟和集合通信时间。72卡级机柜内Scale-Up域因此不再天然覆盖整个模型或服务流水线。</p>
+<p><strong>计算/数据特征如何变化：</strong>域规模从128/512继续走向1,000+时，All-to-All、专家路由和小消息同步比单纯大块All-Reduce更敏感于跳数和尾延迟；异构GPU、CPU与其他xPU还要求网络从固定机柜背板变成可组合资源池。前面板Scale-Up意味着每台计算服务器需要暴露更多高速通道，布线、连接器、Retimer/光引擎和运维清单显著增加。</p>
+<p><strong>触碰的技术边界：</strong>单跳并不消除物理代价。5,000端点的扁平域要求极高交换基数、庞大光纤数量、受控插损和时钟/误码预算；一个大域也会扩大控制面、升级、光链路抖动和交换故障的爆炸半径。若用多个交换平面拼接，还需证明“逻辑一跳”下的有效带宽、路径均衡和集体通信尾延迟，而不能只看端口总带宽。</p>
+<p><strong>可能催生的硬件/架构：</strong>计算架与网络架解耦、前面板Scale-Up笼式连接、高基数Ethernet Scale-Up交换、NPO/CPO/OCI光互联、拓扑感知集体通信、分区隔离与快速链路降级恢复会成为关键。<em>分析推断：</em>128/512/1,000+域的真正边界可能不再是“交换芯片能否提供足够端口”，而是故障后剩余有效算力、布线可维护性、光链路MTTR以及控制面收敛能否随域规模次线性增长。</p>
+<p><strong>证据分级：</strong>5,000+ GPU、单层单跳、前面板I/O与高基数交换为公开演讲方案；OCP工作流与“数百至数千xPU”为方案方公开目标；目前未发现生产部署、端到端集合通信、链路可靠性或TCO实测，不能视为量产架构。</p>
+<ul>
+<li>OCP官方会后资料目录（会议日期2026-10-12至10-15；本轮补扫）：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">2026 OCP Global Summit Recorded Content</a></li>
+<li>OCP官方录播（发布于2026-10-14）：<a href="https://www.youtube.com/watch?v=DwCqfqqj-s8">Breaking up the Monolith</a></li>
+<li>方案方技术说明（2026-11-04）：<a href="https://eridu.ai/article/why-ai-needs-disaggregated-multi-rack-scale-up-architectures/">Why AI Needs Disaggregated, Multi-Rack Scale-Up Architectures</a></li>
+</ul>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天已确认三项需持续前置跟踪的公开日程：DesignCon 2027将于2027-02-02至02-04举行；OCP Tech Day @ Digital Infrastructure World同日举行，官方已公布首批85位讲者，技术轨覆盖1MW机柜、Scale-Out与光互联、800VDC和液冷；OFC 2027技术会议为2027-03-07至03-11，作者录用通知窗口为2026-12-14至12-18，接下来应重点跟踪448G、CPO/NPO、光源与可维护性论文。NVIDIA GTC 2027为2027-03-14至03-18，略超本轮90天边界，保留在长期雷达。上述均为会前议程，不作为已发生的产品或性能事实。</p>
+<ul>
+<li><a href="https://www.designcon.com/education/education-overview/">DesignCon 2027</a></li>
+<li><a href="https://www.opencompute.org/events/ocp-tech-day/digital-infrastructure-world/">OCP Tech Day @ DIW 2027</a></li>
+<li><a href="https://www.ofcconference.org/program/schedule-at-a-glance/">OFC 2027</a></li>
+<li><a href="https://www.nvidia.com/gtc/faq/">NVIDIA GTC 2027</a></li>
+</ul>
+</section>
+
+<section>
+<h2>云栖2026后续观察</h2>
+<p>本轮未发现阿里AL144、AL64 SNPO或ALink相较既有公开资料出现新的可核验硬件参数。OCP目录中阿里“NPO从可插拔走向近封装”的会后演讲继续列入材料池，但没有新增公开量产、FRU/MTTR或全生命周期成本数据，因此不重复写入主条目。</p>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<p>五个RSS文件均可达、基础XML结构有效、RSS 2.0且<code>ttl=15</code>；各自最新条目的HTML归档链接均可读取。每日简报最新为2026-12-12，竞品与成本周报最新为2026-12-07，均在预期窗口内。技术预警最新公开条目仍为2026-10-27，但任务2026-12-12已实际运行并明确给出“不触发预警”，属于条件无变化，不判故障。</p>
+<p><strong>系统告警：</strong>“下一代超节点架构专题”任务2026-12-12已完成研究，但结果明确表示尚未写入HTML/RSS，公开源仍停留在2026-11-21；“AI Memory”任务2026-12-11已运行但同样未完成RSS发布，公开源仍停留在2026-11-20。这两项属于运行后发布闭环未完成，不是缓存或Follow延迟。未修改这些任务。</p>
+</section>
+</article>
+</body>
+</html>
