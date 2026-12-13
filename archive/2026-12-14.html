@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI算力架构前沿简报｜2026年12月14日</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;max-width:920px;margin:0 auto;padding:24px}
+article{overflow-wrap:anywhere}
+h1,h2{line-height:1.3}
+section{margin:2rem 0}
+a{color:inherit;text-decoration-thickness:.08em;text-underline-offset:.15em}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+</style>
+</head>
+<body>
+<article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月14日</h1>
+<p><time datetime="2026-12-14T05:00:00+08:00">2026年12月14日 05:00（北京时间）</time></p>
+<p><strong>本期结论：</strong>近7天确认一项直接影响推理集群设计的新研究：Prefill/Decode解耦后的路由不再只按GPU负载或前缀命中率分配，而是开始用轻量模型同时提取语义复用信号、预测输出长度，并据此控制Decode显存压力。标准资料补扫还明确两条边界：OIF正在把6.4T/12.8T NPO的机械、电气、液冷热接口、光源、电源和光连接器纳入同一IA；UALink 1.0当前上限为1,024个加速器，使用直接Load/Store语义，但集体通信仍留待后续版本。后两项是标准边界核对，不是过去24小时新发布。</p>
+
+<section>
+<h2>一、PD解耦路由开始同时预测“语义复用”和“Decode长度”</h2>
+<p><strong>新变化是什么：</strong>2026-12-09提交的Prism论文提出，在Prefill入口执行一次轻量的160M参数模型前向计算，同时生成两个路由信号：语义表示用于在KV Cache复用与Prefill负载均衡之间取舍；预测输出长度用于把请求放入显存容量和排队压力更合适的Decode实例。论文报告，轻量前向约6.7ms，其余路由模块合计低于0.3ms；在两种模型、两类工作负载和三种基线的实验中，相对现有前缀感知方案，端到端P99时延最高降低95.7%。</p>
+<p><strong>为什么发生：</strong>Agent、代码生成和长上下文请求的输入语义、可复用前缀与输出长度高度不均匀。仅按队列长度调度会浪费KV复用机会；仅追求前缀命中又可能把多个长输出请求集中到同一Decode池，造成显存占用持续时间和队列尾部同时膨胀。</p>
+<p><strong>计算/数据特征如何变化：</strong>调度器需要处理的不再只是“每请求多少Token”，而是至少四类状态：语义相似度、KV Cache位置、预测输出长度、Decode实例的实时显存与队列年龄。Prefill入口因此出现额外的小模型推理，而Decode资源池需要更细粒度的容量遥测和请求老化信息。</p>
+<p><strong>触碰的技术边界：</strong>路由收益受输出长度预测误差、语义模型开销、KV元数据一致性和遥测时效约束。95.7%是特定高负载实验中的最高P99改善，不代表所有模型或生产流量均可复现。若入口轻量模型成为集中式服务，还会形成新的排队点和故障域。</p>
+<p><strong>可能催生的硬件/架构：</strong>推理超节点可能分成独立的入口路由计算、Prefill GPU池、Decode GPU池和KV Cache目录；Decode池可按HBM容量与带宽异构分层。NIC/DPU侧需要更低开销的KV位置、队列和显存压力遥测，RDMA路径需要支持调度器快速选择KV迁移目标。<em>分析推断：</em>未来推理集群的“计算域”和“路由决策域”可能独立扩展，入口路由计算未必需要与大模型GPU同构。</p>
+<p><strong>证据分级：</strong>算法、6.7ms入口计算与最高95.7% P99改善来自论文实验；生产部署、跨模型泛化与所需DPU/NIC功能尚未验证；硬件分层为分析推断。</p>
+<ul>
+<li>原始论文（提交日期2026-12-09）：<a href="https://arxiv.org/abs/2612.14893">Two Birds, One Pass: Unified Prefill and Decode Routing for PD-Disaggregated LLM Serving</a></li>
+</ul>
+</section>
+
+<section>
+<h2>二、OIF 12.8T NPO项目把液冷、光源和连接器同时纳入模块接口</h2>
+<p><strong>新变化是什么：</strong>OIF当前技术工作目录显示，EEI 12.8Tb/s NPO Module项目正在为6.4T和12.8T近封装光模块定义基于200G/lane信号的综合IA，范围明确包含机械规格、电气互连与Pin Map、液冷热接口、激光源预留、电源要求和光连接器。与此同时，OIF还在推进CEI-448G-VSR，目标通道至少包括200mm主机侧、20mm模块侧和至少一个连接器；另有448G Retimed-Transmit/Linear-Receive项目。上述是并行项目，不能把12.8T NPO直接表述为448G/lane模块。</p>
+<p><strong>为什么发生：</strong>NPO从演示走向可部署系统时，模块尺寸或电气速率只是局部问题。热接口、ELS/集成光源选择、电源、连接器、管理和更换边界如果由各厂商单独定义，会导致UBB空间、冷板、光纤和维修工具无法复用。</p>
+<p><strong>计算/数据特征如何变化：</strong>更高模块带宽会减少模块数量或提高同一交换/GPU封装周围的带宽密度，但同时把更高热流、更多高速电气通道与更多光纤集中到封装附近。NPO的性能优势因此越来越受机械、液冷和维护路径约束。</p>
+<p><strong>触碰的技术边界：</strong>200G/lane的12.8T NPO与448G电气接口属于不同项目和演进节奏；当前资料没有给出统一模组尺寸、冷却液流量、压降、允许热阻、FRU方式或MTTR目标。IA处于开发中，也没有跨厂商互操作和寿命数据。</p>
+<p><strong>可能催生的硬件/架构：</strong>可插拔或Socket化NPO、独立冷板接口、标准化ELSFP/光源电源、统一Pin Map和光连接界面将更可能成为整机平台约束。<em>分析推断：</em>若液冷热接口进入正式IA，未来NPO模块替换的爆炸半径将同时受光纤、冷却回路和电气连接决定，不能再只按光口数量评价可维护性。</p>
+<p><strong>证据分级：</strong>项目范围和接口目标为OIF官方在研项目；具体产品、量产时间、可靠性和维护成本尚无公开验证。</p>
+<ul>
+<li>OIF当前技术工作目录（核查日期2026-12-14）：<a href="https://www.oiforum.com/technical-work/current-work/">Current OIF Work</a></li>
+<li>OIF Q4项目公告（发布日期2026-11-09）：<a href="https://www.oiforum.com/oif-launches-seven-new-technical-projects-at-q4-member-meeting-reflecting-accelerating-demand-for-next-generation-connectivity/">Seven New Technical Projects</a></li>
+</ul>
+</section>
+
+<section>
+<h2>三、UALink 1.0明确1,024卡边界：Scale-Up协议已到千卡，但集体通信尚未闭环</h2>
+<p><strong>新变化是什么：</strong>UALink官方FAQ明确，UALink 200G 1.0采用每Lane 200G的加速器—交换机Scale-Up连接，一个AI Pod最多支持1,024个加速器。协议使用直接Load/Store内存语义，支持64B、128B、192B和256B负载。FAQ同时说明，超过1,024卡的扩展方案仍在技术工作组探索，集体通信将在未来版本处理，尚无下一版发布时间。</p>
+<p><strong>为什么重要：</strong>这给128/512/1,000+域的讨论提供了明确协议边界：1,024不是单纯营销规模，而是当前1.0定义的Pod上限；超过该规模不能只增加交换机端口，还要决定多域互联、地址与一致性边界、路由以及Collective如何跨域执行。</p>
+<p><strong>计算/数据特征如何变化：</strong>Load/Store语义和64—256B小负载适合细粒度GPU内存访问，但训练All-Reduce、MoE All-to-All等集合通信仍需要软件库、交换侧归约或后续协议能力配合。规模接近1,024时，小消息速率、拥塞传播和尾延迟可能比链路峰值带宽更早成为瓶颈。</p>
+<p><strong>触碰的技术边界：</strong>当前公开FAQ没有给出1,024卡的交换层级、网络直径、故障域、端到端时延或Collective效率。协议支持1,024端点不等于任意1,024卡拓扑均可实现单层、无阻塞或可接受的线缆复杂度。</p>
+<p><strong>可能催生的硬件/架构：</strong>1,024卡以内需要高基数Scale-Up交换、多平面或分区拓扑和小包优化；超过1,024卡更可能采用多个Scale-Up Pod加Scale-Out/Scale-Across联邦。Collective offload、拓扑感知通信库及跨域KV/专家路由将成为决定有效规模的关键。<em>分析推断：</em>“HBD Size”应拆成协议可寻址规模、物理单跳规模和满足目标Collective效率的有效规模三项指标。</p>
+<p><strong>证据分级：</strong>200G/lane、1,024加速器、Load/Store语义和负载尺寸来自UALink官方FAQ；拓扑与硬件形态为分析推断。</p>
+<ul>
+<li>UALink官方FAQ（核查日期2026-12-14）：<a href="https://ualinkconsortium.org/faq/">UALink Consortium FAQ</a></li>
+</ul>
+</section>
+
+<section>
+<h2>会议雷达与云栖后续</h2>
+<p>过去30天及未来90天的重点会议官网本轮未发现足以改变既有议程判断的新变化。OFC 2027作者通知窗口于2026-12-14至12-18开启，后续重点检查448G、NPO/CPO、外置光源和可维护性论文；DesignCon 2027、OCP Tech Day @ DIW 2027继续处于会前议程跟踪。OCP 2026补扫本期转化为上述NPO与千卡域标准边界，不重复旧会议宣传。</p>
+<p>本轮未发现阿里AL144、AL64 SNPO或ALink新增可核验参数，维持既有基线，不把云栖会期资料作为近期动态。</p>
+<ul>
+<li><a href="https://www.ofcconference.org/program/schedule-at-a-glance/">OFC 2027 Schedule</a></li>
+<li><a href="https://www.designcon.com/education/education-overview/">DesignCon 2027</a></li>
+<li><a href="https://www.opencompute.org/events/ocp-tech-day/digital-infrastructure-world/">OCP Tech Day @ DIW 2027</a></li>
+</ul>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<p>五个RSS均可读取、基础XML结构有效、RSS 2.0且<code>ttl=15</code>；五个最新条目的HTML归档链接均可读取。技术预警任务2026-12-13已运行并明确“不触发预警”，属于条件未满足，不是故障。</p>
+<p><strong>系统告警：</strong>竞品与成本周报任务已于2026-12-14 04:00附近完成报告，但结果明确标注“GitHub发布未完成”，公开RSS仍停留在2026-12-07；下一代架构专题2026-12-12已完成研究但未写入HTML/RSS，公开源仍为2026-11-21；AI Memory最新任务也明确未完成RSS发布，公开源仍为2026-11-20。三项均属于运行后发布闭环失败，不能归因于Follow缓存延迟。本轮未修改这些任务。</p>
+</section>
+</article>
+</body>
+</html>
