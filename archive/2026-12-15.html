@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI算力架构前沿简报｜2026年12月15日</title>
+<style>
+:root{color-scheme:light dark}
+body{max-width:900px;margin:0 auto;padding:24px;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72}
+h1{line-height:1.25}h2{margin-top:2rem;line-height:1.35}a{color:inherit;text-decoration:underline}section{margin-top:1.8rem}footer{margin-top:2rem;border-top:1px solid;padding-top:1rem}
+</style>
+</head>
+<body><article>
+<header>
+<h1>AI算力架构前沿简报｜2026年12月15日</h1>
+<p><time datetime="2026-12-15T05:00:00+08:00">北京时间 2026-12-15 05:00</time></p>
+<p><strong>今日判断：</strong>AI 推理的数据面正在从“单机 HBM 里的临时缓存”变成可跨实例寻址、分层驻留、按层流水传输的系统资源；与此同时，Scale-Up 光链路的可靠性控制开始从模块告警走向主机、收发器与遥测服务器协同。今天只选三条，均影响系统边界；云栖 2026 的 AL144、AL64、SNPO、ALink 暂无新的公开可核验参数，不把旧会期资料重报为新动态。</p>
+</header>
+
+<section>
+<h2>1｜Agentic 推理把 KV Cache 推向“全局对象”：CoRE 在多实例 HBM/主机内存之间消除重复副本</h2>
+<p><strong>新变化与证据（研究实证，2026-12-10）：</strong>论文在 vLLM 与 Mooncake 上实现 CoRE，把每个 KV block 作为跨推理实例可访问的单一逻辑对象，以全局目录协调 HBM 与共享主机内存驻留，并用 APP 按会话重写概率和预计返回时间淘汰尾部。四个 agentic coding 工作负载中，含主机层时三项长上下文负载的平均 TTFT 相对基线下降 29%–38%；无主机层时下降 39%–52%。与会话亲和路由叠加后，三项长上下文负载还能再降 17%–29%。边界也很明确：在 SWE-agent 这类复用已接近上限的负载上，CoRE+亲和反而比仅亲和慢 8.3%。</p>
+<p><strong>为什么发生：</strong>Agent 会反复携带长历史、短量生成，并在多个实例间迁移。传统“每实例独占 HBM 缓存 + 共享主机池”会产生跨层重复、孤立淘汰和错误放置；仅靠路由亲和性不能处理容量失衡与实例故障。</p>
+<p><strong>计算/数据特征：</strong>优化目标从单次算子吞吐变成 block 级复用命中率、跨实例可达性和返回时间预测；KV 目录、迁移、淘汰和恢复进入关键路径。</p>
+<p><strong>触碰的边界：</strong>HBM 容量、主机内存带宽、目录一致性、跨实例链路 QoS 与故障恢复共同决定 TTFT。论文数字是研究环境结果，不等于生产 SLA。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>推理节点会需要可由 GPU/NPU、DPU/SmartNIC 和主机共同访问的 KV 数据平面：peer-HBM/主机内存 RDMA、块级全局目录、分层带宽隔离、故障域感知复制，以及与 Prefill/Decode 调度器联动的放置策略。真正值得采购验证的不是“更大内存”本身，而是跨层复用收益能否超过目录、迁移与一致性开销。</p>
+<p>原始来源：<a href="https://arxiv.org/abs/2612.16206">Coordinated KV Cache Residency and Adaptive Prefix Eviction for Agentic LLM Serving</a>（2026-12-10）</p>
+</section>
+
+<section>
+<h2>2｜CloudMatrix 上的 Layer-first KV 加载：Scale-Up 互联的细粒度 load/store 开始反向塑造缓存布局</h2>
+<p><strong>新变化与证据（初步研究实证，2026-12-03）：</strong>论文在单个 TP8、Qwen3-32B、6,912-token 前缀、主机驻留 INT8 KV 的测试上，将传统 token/block-major 整体 SDMA 搬运改成 layer-major：第 0 层到达即可计算，同时预取下一层；小粒度传输改由 AIV load/store 并在层内批处理。12 组配对测试中，P50 TTFT 从 159.77 ms 降到 141.53 ms（-11.42%），H2D 搬运延迟下降 45.2%；与逐层 SDMA 相比，AIV 方案再降 12.9%。</p>
+<p><strong>为什么发生：</strong>长前缀使“先搬完全部 KV、再启动计算”的串行阶段成为 TTFT 显著组成；更高的 Scale-Up 带宽若仍被粗粒度 DMA 与旧布局约束，无法转化为首 token 延迟。</p>
+<p><strong>计算/数据特征：</strong>64 层、512 个 rank-layer 组把一次大搬运拆成按层生产—消费流水；数据布局、传输粒度和计算调度开始共同设计。</p>
+<p><strong>触碰的边界：</strong>结果仅覆盖 8 NPU、单模型、固定前缀、P50 与 12 组测试，是实习报告性质；不能外推到 CloudMatrix384 全域，也未给出多租户、尾延迟与链路争用结果。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>Scale-Up 端口不只需要峰值带宽，还需要低开销细粒度 load/store、映射主机内存访问、每层目的 HBM 控制和可与执行图同步的队列。未来 KV Cache 格式可能按层、张量并行 rank 与复用粒度重排，而不是沿用面向磁盘/网络块传输的布局。</p>
+<p>原始来源：<a href="https://arxiv.org/abs/2612.05370">Layer-first Prefix KV Cache Loading for Low-latency Inference on Huawei CloudMatrix</a>（2026-12-03）</p>
+</section>
+
+<section>
+<h2>3｜OCP 会后补扫：光可靠性从模块告警升级为三层遥测与远端协同控制</h2>
+<p><strong>新变化与证据（OCP 规范，2026-10-08 发布，本轮会后补扫）：</strong>OCP Optics Reliability 工作组发布 Enhanced Telemetry Optics Software Specification 1.0.0，适用于 400G、800G 与 1.6T 收发器，定义三部分：收发器固件与指标、通常位于交换机的主机软件、汇总网络健康的遥测服务器。版本历史还明确加入主机侧/介质侧 link-health 指标、事件日志阈值、32-byte 日志与 64-bit 纳秒时间戳、自动关断、远程固件升级等。配套 Transparent Remote Transceiver Messaging 0.9 定义带 ePPS 的链路伙伴消息、时间同步、RTT 校准、消息格式与收发状态机。</p>
+<p><strong>为什么发生：</strong>当光进入 Scale-Up 域，单次 flap 不再只是网络重收敛问题，可能阻塞紧耦合的内存语义通信并放大为 GPU 空转或训练回滚。模块本地阈值与孤立告警不足以定位链路两端、时间对齐和渐进退化。</p>
+<p><strong>计算/数据特征：</strong>可靠性数据从低频 DOM 读数变成可时间关联的双端物理层事件流；控制面要把模块、主机、链路伙伴和集群作业状态关联起来。</p>
+<p><strong>触碰的边界：</strong>这些是开放规范和工作组目标，不是已部署规模、FIT、MTBF、MTTR 或生命周期成本改善的量化实证；遥测服务器实现也明确不在 1.0 规范范围内。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>NPO/LPO/CPO 与可插拔方案的比较应新增“可观测性与可修复性预算”：端到端时间同步、双端遥测通道、可配置自动隔离、固件回滚、FRU 边界和作业级降级策略。密度更高但不可定位、不可在线维护的光方案，可能把节省的功耗重新付给停机与备件。</p>
+<p>原始来源：<a href="https://www.opencompute.org/projects/networking/optics-reliability/">OCP Optics Reliability Workstream</a>；<a href="https://www.opencompute.org/wp-content/uploads/2026/10/2026_OCP_Enhanced_Telemetry_Optics_Software_Specification_R1.0.0.pdf">Enhanced Telemetry Optics Software Specification 1.0.0</a>；<a href="https://www.opencompute.org/wp-content/uploads/2026/10/2026_OCP-Transparent_Remote_Transceiver_Messaging_Design_Specification_V0.9.0.pdf">Transparent Remote Transceiver Messaging 0.9</a>（均于 2026-10-08 发布/归档）</p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<ul>
+<li><strong>OFC 2027：</strong>技术会议为 2027-03-07 至 03-11；2026-12-14 至 12-18 正值作者通知窗口。OCP 已预告将讨论 Scale-Up 光可靠性、link-health、事件日志、链路伙伴可见性和远程固件更新。后续应盯正式论文题目、Demo Zone 与录播，而非只看展商新闻。来源：<a href="https://www.ofcconference.org/program/schedule-at-a-glance">OFC Schedule at a Glance</a>。</li>
+<li><strong>DesignCon 2027：</strong>2027-02-02 至 02-04，15 个技术轨道已公布；与本简报最相关的是 HBM/Wide-I/O、chiplet/3DIC、信号/电源完整性与光内存接口。来源：<a href="https://www.designcon.com/education/education-overview/">DesignCon 2027 Education Overview</a>。</li>
+<li><strong>NVIDIA GTC 2027：</strong>官方页面对日期存在“03-14 至 03-18”与主站“03-15 至 03-18”的表述差异；本轮只记为待官网统一，不据此推断议程。来源：<a href="https://www.nvidia.com/gtc/faq/">GTC FAQ</a>。</li>
+</ul>
+<p>过去 30 天与未来 90 天的其他重点会议，本轮未发现足以改变架构基线的新增正式材料。云栖 2026 继续作为历史基线跟踪，不作为今日新闻。</p>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<p><strong>日报正常：</strong>feed.xml 可达、RSS 2.0、XML 可解析，最新一期为 2026-12-14，归档链接可达。</p>
+<p><strong>条件预警正常：</strong>tech-alert-feed.xml 最新公开条目仍为 2026-10-27；任务 2026-12-14 已运行并明确判定“无足够新证据，不发布”，这属于条件未触发，不是任务停摆。</p>
+<p><strong>明确发布缺口：</strong>competitor-cost-feed.xml 最新仍为 2026-12-07，但 2026-12-14 周报任务已生成报告并明确标注 GitHub 发布未完成；next-gen-architecture-feed.xml 最新仍为 2026-11-21，2026-12-12 任务已生成报告但未完成 HTML/RSS 写入；ai-memory-feed.xml 最新仍为 2026-11-20，2026-12-11 任务也明确未完成 RSS 发布。三者均是“任务运行但发布失败/未完成”，不是 Follow 缓存延迟。</p>
+<p>五个 RSS 文件与各自最新档案链接均可达且 XML 有效；第三方阅读器/Follow 缓存状态本轮无法直接检查。未修改其他任务。</p>
+</section>
+
+<footer>
+<p><strong>证据分级：</strong>第 1、2 条为论文原型与受限测试；第 3 条为公开规范；所有硬件演进判断均为分析推断，不代表厂商已量产或承诺。</p>
+</footer>
+</article></body>
+</html>
