@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI算力架构前沿简报｜2026年12月16日</title>
+<style>
+:root{color-scheme:light dark}
+body{max-width:900px;margin:0 auto;padding:24px;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72}
+h1{line-height:1.25}h2{margin-top:2rem;line-height:1.35}a{color:inherit;text-decoration:underline}section{margin-top:1.8rem}footer{margin-top:2rem;border-top:1px solid;padding-top:1rem}
+</style>
+</head>
+<body><article>
+<header>
+<h1>AI算力架构前沿简报｜2026年12月16日</h1>
+<p><time datetime="2026-12-16T05:00:00+08:00">北京时间 2026-12-16 05:00</time></p>
+<p><strong>本期判断：</strong>过去24小时没有检索到足以改变系统架构基线、且有一手证据支撑的新产品发布，因此不凑新闻。本期收录两项此前未进入RSS的高价值研究补扫：一项给出长上下文Prefill从72/576卡电互联域跨向1152卡光Scale-Up域的负载边界；另一项把Agent暂停会话的KV从HBM容量问题拆成“少量热读＋大量冷驻留”，提出HBM与封装内高带宽闪存分层。两项均为历史论文/会议资料，不作为今日新发布。</p>
+<p>云栖2026的阿里AL144、AL64、SNPO、ALink本轮没有新的官方参数修订、量产或维护数据。</p>
+</header>
+
+<section>
+<h2>1｜1152卡光Scale-Up不是“卡越多越好”：长上下文Prefill跨过电Pod边界才出现结构性收益</h2>
+<p><strong>证据类型与日期：</strong>Hot Interconnects 2026论文，2026-09-01提交；XLA/MLIR驱动的系统建模与离散事件仿真，不是量产系统实测。</p>
+<p><strong>业务变化：</strong>论文引用的生产型Agent coding轨迹中，初始上下文中位数约96K token，接近一半请求超过128K。长上下文和MoE使Prefill需要同时承受Tensor Parallel All-Reduce、Expert Parallel All-to-All与Sequence/Context Parallel通信；论文报告在带宽受限平台上，通信可超过Prefill延迟的65%。</p>
+<p><strong>计算与数据特征：</strong>研究比较1K–8K、128K和1M token三档上下文，并把电互联平台与“每GPU Scale-Up带宽提高4倍、单域最高1152 GPU”的假设光互联系统配对。高Batch场景的Prefill延迟改善为2.1–3.2倍；当工作负载越过电互联Pod、通信落到较慢Scale-Out路径时改善为2.8–5.8倍；1M token、1152 GPU场景报告2.2–4.5倍。</p>
+<p><strong>技术边界：</strong>论文模型中的B200/B300/Rubin电Scale-Up上限为72 GPU，推演的R4为576 GPU；1152 GPU光域、4倍带宽、无额外链路惩罚均是建模假设。R4参数本身也是路线图推演。研究没有验证光引擎失效率、链路flap、交换拓扑、收敛比、FRU/MTTR、布线复杂度与全生命周期成本。</p>
+<p><strong>容易忽略的反作用：</strong>服务级仿真显示，小Batch下光Scale-Up可使P99 TTFT下降约12%–20%，但如果Decode仍是单一瓶颈，更快的Prefill会把压力推给Decode，使P99 TPOT上升77%–110%，端到端延迟可能接近不变。也就是说，扩大Prefill Scale-Up域必须同时增加Decode内存带宽与并发容量。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>128卡以内首先比较铜、AEC与NPO的真实可达带宽；512卡域重点验证是否仍能维持单层、全带宽集合通信；1000+卡光域则必须用“跨电Pod后的通信占比与TTFT收益”证明必要性。验收应至少包括每GPU有效双向带宽、All-to-All/All-Reduce P99、跨柜跳数、故障降级、Decode饱和点和链路级维护时间，而不是只报最大HBD Size。</p>
+<p>原始来源：<a href="https://arxiv.org/abs/2609.01821">Scaling Inference Prefill with High-Radix Photonic Interconnects</a>（2026-09-01）</p>
+</section>
+
+<section>
+<h2>2｜Agent KV的容量与带宽可以分层：HBM服务热读，HBF承载暂停会话</h2>
+<p><strong>证据类型与日期：</strong>IEEE Computer Architecture Letters论文，2026-08-31在线发表；arXiv版本2026-09-22。结果来自轨迹驱动仿真，不是实际HBF芯片或量产GPU测量。</p>
+<p><strong>业务变化：</strong>Agent在模型调用、工具执行和等待用户之间反复暂停，但上下文不能丢弃。暂停期间的KV几乎不读，恢复Decode后却会在每个token反复读取。把所有KV留在HBM会限制并发会话；全部放入闪存又会被读功耗和写耐久性拖垮。</p>
+<p><strong>计算与数据特征：</strong>论文把正在Decode的少量热KV保留在HBM，把暂停会话的冷KV放入封装内高带宽闪存HBF。其Qwen3-Coder-30B-A3B、mini-swe-agent轨迹模型中，设备假设为192GiB HBM加3TiB SLC HBF：HBM-only最多165个会话，分层后达到3,900个，约24倍；48个并发Decode会话时TBT为14ms，128个时为27ms，均低于论文设定的50ms SLO。</p>
+<p><strong>恢复与功耗：</strong>48个活跃会话下，HBF恢复冷KV相对Prefill增加约0.084ms；模型对比中NVLink-C2C约1ms、PCIe 5.0约7ms。以HBF读能耗20pJ/bit假设，热冷分层相对“所有KV都从闪存读取”节省约950W/设备，即8-GPU节点约7.6kW读功耗。</p>
+<p><strong>技术边界：</strong>24倍容量和7.6kW均是模拟结果；依赖3TiB SLC HBF、不可变追加式KV、特定Agent轨迹以及8–30pJ/bit的HBF能耗假设。没有覆盖在线压缩/重写KV、多租户隔离、封装热耦合、NAND坏块、写放大和实际5年寿命验证。</p>
+<p><strong>硬件架构应对（分析推断）：</strong>这条路线与昨日“跨实例全局KV目录”不同：昨日解决KV放在哪个节点，今天解决同一加速器封装内KV放在哪种介质。若HBF进入GPU/NPU封装，系统需要独立的热/冷KV地址空间、die-to-die搬运引擎、异步预取、磨损均衡、错误隔离和容量遥测。设计目标应是让HBF成为冷驻留层，而不是替代HBM的Decode带宽层。</p>
+<p>原始来源：<a href="https://arxiv.org/abs/2609.25782">Hot-Cold Tiering of HBM and High Bandwidth Flash for Agentic LLM Serving</a>（IEEE在线发表2026-08-31；arXiv 2026-09-22）</p>
+</section>
+
+<section>
+<h2>OCP补扫与会议雷达</h2>
+<p><strong>OCP 2026：</strong>官方录播目录已确认224G AEC、448G共封装铜、Scale-Up光可靠性、600kW/800VDC侧车、短距光接口和高功率ELSFP等演讲入口。本轮没有从新增官方PPT中确认新的量产规模、FRU/MTTR、FIT、LCC或AL144/AL64参数，因此不把目录题目转写成硬件规格。来源：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a>。</p>
+<ul>
+<li><strong>OFC 2027：</strong>2027-03-07至03-11；2026-12-14至12-18为作者通知窗口，正式论文清单仍待后续确认。来源：<a href="https://www.ofcconference.org/program/schedule-at-a-glance">OFC Schedule</a>。</li>
+<li><strong>DesignCon 2027：</strong>2027-02-02至02-04，官网已开放会议议程入口；本轮尚未发现需要立即改变224G/448G、HBM或3DIC基线的新会议信息。来源：<a href="https://www.designcon.com/">DesignCon 2027</a>。</li>
+<li><strong>NVIDIA GTC 2027：</strong>FAQ与活动页仍分别显示03-14至03-18、03-15至03-18，日期口径尚未统一；不据此推断正式议程。来源：<a href="https://www.nvidia.com/gtc/faq/">GTC FAQ</a>。</li>
+<li><strong>OCP近期活动：</strong>官网新增2027-01-26的OCP设计全球采用情况线上研讨会，偏市场采用而非底层架构，本期不纳入技术条目。</li>
+</ul>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<p><strong>五路RSS文件：</strong>均可达、RSS 2.0、XML结构有效、ttl为15、GUID无重复；各自最新HTML档案均可读取。日报最新为2026-12-15，未超过36小时。</p>
+<p><strong>系统告警：</strong>“超节点关键技术预警”最近一次于2026-12-15完成运行并判定无新突破、未发布，结果本身正常；但任务当前状态显示为<strong>暂停</strong>，后续不会按原计划继续扫描，原因无法从公开RSS判断。本次未自行恢复或修改任务。</p>
+<p><strong>另外三项发布缺口仍存在：</strong>竞品与成本周报最新公开条目为2026-12-07，12月14日任务已生成报告但GitHub发布未完成；下一代架构专题最新为2026-11-21，12月12日任务已生成报告但未完成HTML/RSS写入；AI Memory最新为2026-11-20，12月11日任务也未完成RSS发布。三者属于“任务运行但发布未完成”，不是Follow缓存延迟。</p>
+<p>第三方阅读器/Follow缓存状态本轮无法直接检查。</p>
+</section>
+
+<footer>
+<p><strong>证据分级：</strong>两项核心发现均为研究论文与仿真结果；最大域规模、性能倍数和功耗均不可直接视为产品承诺或生产实测。</p>
+</footer>
+</article></body>
+</html>
