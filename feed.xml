@@ -5,11 +5,70 @@
     <link>https://github.com/YanLiang518/ai-supernode-rss</link>
     <description>聚焦 AI 超节点、GPU/加速芯片、Scale-up 互联、NPO/CPO、液冷、供电与头部厂商架构动态。</description>
     <language>zh-cn</language>
-    <pubDate>Wed, 16 Dec 2026 05:00:00 +0800</pubDate>
-    <lastBuildDate>Wed, 16 Dec 2026 05:00:00 +0800</lastBuildDate>
+    <pubDate>Thu, 17 Dec 2026 05:00:00 +0800</pubDate>
+    <lastBuildDate>Thu, 17 Dec 2026 05:00:00 +0800</lastBuildDate>
     <ttl>15</ttl>
     <atom:link href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/feed.xml" rel="self" type="application/rss+xml"/>
-                                                        <item>
+  <item>
+    <title>AI算力架构前沿简报｜2026年12月17日</title>
+    <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-17.html</link>
+    <guid isPermaLink="false">ai-supernode-brief-2026-12-17</guid>
+    <pubDate>Thu, 17 Dec 2026 05:00:00 +0800</pubDate>
+    <description><![CDATA[<article>
+<h1>AI算力架构前沿简报｜2026年12月17日</h1>
+<p><strong>结论先行：</strong>过去24小时内最重要的新增公开资料，是中科曙光把国产超节点的产品边界从单一机型扩展为8/32/64/96/192卡系列，并首次把单柜192卡“一级全互连”、3.2TB/s单卡互连、800G RDMA、共享KV缓存池与500kW计算柜放进同一套十万卡方案。第二项为OCP会后回补：OpenCPX 1.0已为6.4/7.2Tb/s可插拔NPO/CPO插座建立电气、光学、机械、热与管理边界，但尚未证明现场MTTR、量产良率及全生命周期成本。</p>
+
+<section>
+<h2>1. 曙光scaleX系列：Scale-Up域上探192卡，十万卡方案开始按“超节点—网络—存储—设施”整体设计</h2>
+<p><strong>发生/发布日期：</strong>2026年12月15日；官方页面于本轮过去24小时窗口内被确认。</p>
+<p><strong>新变化（厂商一手实证）：</strong>中科曙光发布scaleX8、scaleX32、scaleX64、scaleX96、scaleX192。官方称scaleX96为单柜96卡一级全互连，FP4 604PFLOPS、统一编址显存27.65TB、聚合显存带宽690TB/s；scaleX192为单柜192卡一级全互连，FP4 1.2EFLOPS、统一编址显存55.3TB、聚合显存带宽1.38PB/s。scaleX8采用Scale-Up网络与计算节点解耦的风冷形态，可由12台服务器组成96卡超节点；32/64卡采用19英寸标准液冷箱式形态。</p>
+<p><strong>业务→数据特征：</strong>发布对象不再只是训练集群，而是万亿参数模型的训练、长上下文Prefill、Decode与规模化Token生产共用底座。官方明确提出单一超节点内进行Prefill/Decode分离，并以FlashNexus集中式存储构建共享KV缓存池；这意味着热点不只在GPU算力，还转移到统一显存地址空间、KV迁移/复用与推理侧随机访问。</p>
+<p><strong>触碰的边界：</strong>192卡一级全互连要求更高交换芯片radix、布线密度、故障域控制和机柜热密度；向十万卡扩展时，Scale-Up与Scale-Out的分界必须明确。官方给出的组合是单卡3.2TB/s高速互连加800G原生无损RDMA，但未公开3.2TB/s的单/双向口径、交换级数、非阻塞条件、拓扑、收敛比及collective实测，因此不能把“192卡一级全互连”自动解释为192卡任意流量下全带宽无阻塞。</p>
+<p><strong>硬件架构应对：</strong>scaleX把部署条件纳入产品分层：风冷机房通过网络/计算解耦复用既有设施，标准液冷箱适配19英寸机柜，96/192卡机型追求单柜大域。十万卡方案则以scaleX96为基本单元，配合ParaStor训练数据并行、FlashNexus共享KV缓存与800G RDMA，形成“柜内Scale-Up、跨柜Scale-Out、训练/推理分层存储”的系统架构。</p>
+<p><strong>厂商目标，不等于已验证部署：</strong>scalePod提出90%工厂预制、100MW AIDC 79天交付、单计算柜最高500kW、PUE&lt;1.15、核心设施适配未来三代算力。上述均为厂商方案目标；官方页面没有提供第三方验收、长期运行可用性、液冷维护窗口或500kW条件下的完整配电与冗余边界。</p>
+<p><strong>仍待确认：</strong>GPU具体型号、ScaleX交换芯片与协议、96/192卡物理拓扑、HBD边界、链路数量、FRU粒度、故障降级模式、3.2TB/s计量口径、500kW机柜的持续/峰值定义，以及scaleX192量产与交付状态。</p>
+<p>原始证据：<a href="https://www.sugon.com/cut?id=3091&nav_id=48">中科曙光官方发布（2026-12-15）</a></p>
+</section>
+
+<section>
+<h2>2. OCP会后回补：OpenCPX把NPO“可插拔”写进规范，但维护经济性仍是空白</h2>
+<p><strong>资料日期：</strong>OpenCPX 1.0发布于2026年9月16日；2026 OCP Global Summit录播/幻灯片目录于本轮回补核查。此项是会议资料补扫，不冒充过去24小时新发布。</p>
+<p><strong>新获得的量化证据（正式规范）：</strong>OpenCPX 1.0定义两类共封装/近封装插座与模块：Type-1最多32个高速信号通道，对应6.4Tb/s；Type-2最多36个通道，对应7.2Tb/s；主ASIC侧电气速率最高212.5Gb/s/lane。规范覆盖机械、电气、光口、热约束和CMIS管理，并同时支持外置激光模块（ELM/ELS）与内置激光模块（ILM）。OCP会后目录进一步确认IPEC专题中有OpenCPX、NPO部署、外置光源与标准化演讲及可下载材料。</p>
+<p><strong>业务→数据特征：</strong>当Scale-Up从128卡走向512/1000+卡时，链路总数和前面板光纤密度先于单芯片算力成为约束。6.4/7.2Tb/s近封装模块可缩短ASIC到光引擎的高损耗电路径，并用模块化插座减少整板绑定。</p>
+<p><strong>触碰的边界：</strong>规范解决的是“能否互配、如何插拔和管理”，不是“系统是否可维护”。它没有给出模块更换MTTR、插拔循环后的误码率、光纤现场操作时间、外置/内置光源故障域、备件比例、良率、价格或生命周期成本；也没有消除交换芯片radix、拓扑层数与collective流量带来的512/1000+卡扩展边界。</p>
+<p><strong>硬件架构推断：</strong>OpenCPX有望把NPO从板级定制件转成可定义FRU的插座族，使交换板与光模块供应链解耦，并允许同一插座路线选择外置或内置光源。但在真实系统中，是否可以带板维修、是否需要停柜、连接器清洁/校准流程及光源冗余，仍决定它相对LPO/CPO的TCO。现阶段应把它纳入原型验证，而不是直接作为“量产MTTR已解决”的证据。</p>
+<p>原始证据：<a href="https://www.opencpxmsa.org/wp-content/uploads/OpenCPX-Specification-v1.0.pdf">OpenCPX Specification 1.0（2026-09-16，PDF）</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a></p>
+</section>
+
+<section>
+<h2>会议雷达（未来90天 / 过去30天）</h2>
+<ul>
+<li><strong>DesignCon 2027：</strong>2027年2月2–4日，官方已开放议程；OIF列出448Gb/s电气信令与224Gb/s进展、AI光互连能效标准两场重点面板。</li>
+<li><strong>OFC 2027：</strong>技术会议2027年3月7–11日，展会3月9–11日；重点跟踪224/448G SerDes、1.6T/3.2T光模块、NPO/CPO互操作与外置光源。</li>
+<li><strong>NVIDIA GTC 2027：</strong>2027年3月14–18日，落在90天窗口末端；重点核查Rubin机柜功率、Scale-Up域、800VDC和液冷维护边界。</li>
+<li><strong>过去30天：</strong>SC26已结束；本轮未发现UALink官网新增未来活动。OCP 2026会后材料继续按OpenCPX/NPO、448G、800VDC与液冷可维护性补扫。</li>
+</ul>
+<p>官方入口：<a href="https://www.designcon.com/">DesignCon</a>；<a href="https://www.ofcconference.org/">OFC</a>；<a href="https://www.nvidia.com/gtc/faq/">NVIDIA GTC</a>；<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">OIF活动页</a></p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个RSS文件均可读取、具备RSS结束标记，最新条目的HTML归档均可访问；主日报在发布前最新为2026年12月16日，共90期。以下异常来自“公开RSS状态 + 可读取的任务运行记录”，不把Follow缓存延迟误判为任务故障：</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”任务目前处于暂停状态；最近一次任务运行是2026年12月15日，公开源最新仍为2026年10月27日。无更新不一定代表无条件触发，但“暂停”本身会阻止继续检查。</li>
+<li><strong>发布链路异常：</strong>竞品与成本周报任务于12月14日完成报告生成，但结果明确标注GitHub发布未完成；公开RSS仍停在12月7日。</li>
+<li><strong>发布链路异常：</strong>下一代架构专题公开RSS仍停在11月21日，AI Memory公开RSS仍停在11月20日；两项已超过各自周期+36小时。任务记录显示近期曾运行，但公开文件没有同步更新，因此更像“运行后发布未完成”，而非单纯缓存延迟。</li>
+<li>本轮仅做只读检查，未修改或恢复上述其他任务。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>scaleX192说明国产超节点正在把单柜Scale-Up域推向更大规模，但真正决定效率的已不是“卡数”本身，而是192卡域内的拓扑、非阻塞条件、故障降级与P/D/KV数据流映射。OpenCPX则说明光互连产业开始为可替换FRU建立统一插座；下一阶段最稀缺的公开证据将是现场MTTR、插拔可靠性、良率和全生命周期成本，而不是更多峰值Tb/s数字。</p>
+</section>
+</article>]]></description>
+  </item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月16日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-16.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-16</guid>
@@ -68,7 +127,7 @@
 </footer>
 </article>]]></description>
   </item>
-  <item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月15日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-15.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-15</guid>
@@ -133,7 +192,7 @@
 </footer>
 </article>]]></description>
   </item>
-  <item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月14日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-14.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-14</guid>
@@ -201,7 +260,7 @@
 </section>
 </article>]]></description>
   </item>
-  <item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月13日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-13.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-13</guid>
@@ -264,7 +323,7 @@
 </section>
 </article>]]></description>
   </item>
-  <item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月12日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-12.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-12</guid>
@@ -321,7 +380,7 @@
 </section>
 </article>]]></description>
   </item>
-  <item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月11日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-11.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-11</guid>
@@ -378,7 +437,7 @@
 </section>
 </article>]]></description>
   </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月10日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-10.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-10</guid>
@@ -452,7 +511,7 @@
 <footer><p>资料截点：2026-12-10 05:00（北京时间）。仅使用公开来源；官方规格、实例结果与分析推断已分开标注。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月9日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-09.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-09</guid>
@@ -514,7 +573,7 @@
 <footer><p>资料截点：2026-12-09 05:00（北京时间）。仅使用公开来源；厂商基准、公开事实和分析推断已分开标注。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月8日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-08.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-08</guid>
@@ -589,7 +648,7 @@
 <footer><p>资料截点：2026-12-08 05:00（北京时间）。仅使用公开来源；厂商声明、公开事实与分析推断已分开标注。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月7日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-07.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-07</guid>
@@ -655,7 +714,7 @@
 <footer><p>资料截点：2026-12-07 05:00（北京时间）。仅使用公开来源；实证、厂商目标和分析推断已分开标注。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月6日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-06.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-06</guid>
@@ -718,7 +777,7 @@
 <footer><p>资料截点：2026-12-06 05:00（北京时间）。仅使用公开来源；实证、厂商目标和分析推断已分开标注。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月5日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-05.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-05</guid>
@@ -778,7 +837,7 @@
 <footer><p>资料截点：2026-12-05 05:00（北京时间）。仅使用公开来源；厂商目标、公开实证与分析推断已分开标注。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月4日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-04.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-04</guid>
@@ -858,7 +917,7 @@
 </footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月3日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-03.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-03</guid>
@@ -932,7 +991,7 @@
 <footer><p><strong>发布说明：</strong>仅使用公开来源；Preview产品行为、厂商性能目标和架构推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月2日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-02.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-02</guid>
@@ -1016,7 +1075,7 @@
 <footer><p><strong>发布说明：</strong>仅使用公开来源；GA规格、厂商目标和分析推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年12月1日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-01.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-12-01</guid>
@@ -1089,7 +1148,7 @@
 <footer><p><strong>发布说明：</strong>仅使用公开来源；同行评审实验、会议状态和架构推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月30日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-30.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-30</guid>
@@ -1163,7 +1222,7 @@
 <footer><p><strong>发布说明：</strong>仅使用公开来源；论文实验、会议议程和架构推断已分别标注，未使用任何用户、公司或客户非公开信息。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月29日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-29.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-29</guid>
@@ -1240,7 +1299,7 @@
 </footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月28日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-28.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-28</guid>
@@ -1327,7 +1386,7 @@
 </footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月27日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-27.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-27</guid>
@@ -1408,7 +1467,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月26日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-26.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-26</guid>
@@ -1480,7 +1539,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月25日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-25.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-25</guid>
@@ -1551,7 +1610,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月24日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-24.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-24</guid>
@@ -1622,7 +1681,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月23日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-23.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-23</guid>
@@ -1700,7 +1759,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月22日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-22.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-22</guid>
@@ -1764,7 +1823,7 @@
 <section><h2>本期结论</h2><p>Agent工作负载的架构边界正向CPU执行/数据池、GPU推理池、共享内存/存储与高速网络协同扩展；800VDC的关键不只是高压母线，而是整条转换与保护链；MW级液冷原型必须用流量、压差、温差、热阻、故障恢复和维护数据建立工程边界。当前公开资料还不足以替代真实负载下的有效带宽、效率、MTTR和TCO测量。</p></section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月21日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-21.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-21</guid>
@@ -1846,7 +1905,7 @@
 <footer><p><strong>本期结论：</strong>共享KV L2缓存已成为可部署的系统级资源层，能在高重复Prefix负载下释放GPU Prefill算力；1M上下文MoE模型进一步增加总权重与状态存储分层需求；异构Prefill/Decode和Vector ASIC检索说明Agent服务池可能按阶段拆分。超节点硬件应把状态迁移网络、缓存容量/命中率、分池比例、检索负载、Scale-Up域有效带宽、维护与故障恢复纳入架构指标，而不是只比较峰值算力和互联总带宽。</p></footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月20日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-20.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-20</guid>
@@ -1957,7 +2016,7 @@
 </footer>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年11月19日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-19.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-19</guid>
@@ -2107,7 +2166,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-18</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-18.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-18</guid>
@@ -2279,7 +2338,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-17</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-17.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-17</guid>
@@ -2496,7 +2555,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-16</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-16.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-16</guid>
@@ -2697,7 +2756,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-15</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-15.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-15</guid>
@@ -2848,7 +2907,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-14</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-14.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-14</guid>
@@ -3002,7 +3061,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-13</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-13.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-13</guid>
@@ -3191,7 +3250,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-12</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-12.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-12</guid>
@@ -3358,7 +3417,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-11</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-11.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-11</guid>
@@ -3523,7 +3582,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-10</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-10.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-10</guid>
@@ -3653,7 +3712,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-09</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-09.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-09</guid>
@@ -3767,7 +3826,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-08</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-08.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-08</guid>
@@ -3871,7 +3930,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-07</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-07.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-07</guid>
@@ -4010,7 +4069,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-06</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-06.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-06</guid>
@@ -4160,7 +4219,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-05</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-05.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-05</guid>
@@ -4342,7 +4401,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-04</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-04.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-04</guid>
@@ -4504,7 +4563,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-03</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-03.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-03</guid>
@@ -4687,7 +4746,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-02</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-02.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-02</guid>
@@ -4849,7 +4908,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-11-01</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-11-01.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-11-01</guid>
@@ -5010,7 +5069,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-10-31</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-31.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-31</guid>
@@ -5169,7 +5228,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-10-30</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-30.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-30</guid>
@@ -5296,7 +5355,7 @@
 </section>
 </article>]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-10-29</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-29.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-29</guid>
@@ -5441,7 +5500,7 @@
 <p><strong>来源：</strong><a href="https://www.reuters.com/world/asia-pacific/sk-hynix-q3-profit-jumps-more-than-7-fold-beats-forecasts-2026-10-27/">Reuters：SK Hynix HBM/DRAM供需口径（2026年10月27日）</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-10-28</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-28.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-28</guid>
@@ -5568,7 +5627,7 @@
 <p><strong>来源：</strong><a href="https://www.reuters.com/technology/big-tech-earnings-test-ai-boom-amid-market-turmoil-2026-10-27/">Reuters：云厂商AI资本开支与云增长预期（2026年10月27日）</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-10-27</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-27.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-27</guid>
@@ -5716,7 +5775,7 @@
 <p><strong>来源：</strong><a href="https://www.reuters.com/legal/transactional/wall-street-banks-blackstone-line-up-63-billion-finance-broadcom-chips-anthropic-2026-10-26/">Reuters：Anthropic相关Broadcom芯片与网络设备融资（2026年10月26日）</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026-10-26</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-26.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-26</guid>
@@ -5839,7 +5898,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.opencompute.org/">Open Compute Project</a>｜<a href="https://www.cncftelco.org/">CNCF公开项目</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月25日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-25.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-25</guid>
@@ -5974,7 +6033,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月24日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-24.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-24</guid>
@@ -6093,7 +6152,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月23日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-23.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-23</guid>
@@ -6230,7 +6289,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.reuters.com/business/besis-quarterly-orders-beat-expectations-ai-data-centre-demand-stays-strong-2026-10-22/">Reuters：Besi混合键合订单（2026年10月22日）</a>｜<a href="https://cloud.google.com/blog/topics/ai-infrastructure/agent-compute-engine-deep-dive">Google Agent Compute Engine技术详解</a>｜<a href="https://blogs.nvidia.com/blog/minerva-platform-infrastructure/">NVIDIA Minerva官方资料</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月22日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-22.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-22</guid>
@@ -6354,7 +6413,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.nvidia.com/en-us/data-center/products/dsx/pod/">NVIDIA DSX POD官方资料</a>｜<a href="https://cloud.google.com/blog/topics/ai-infrastructure/google-cloud-infrastructure-at-nvidia-gtc-berlin-2026">Google Cloud GTC Berlin基础设施更新</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月21日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-21.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-21</guid>
@@ -6485,7 +6544,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播与材料</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月20日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-20.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-20</guid>
@@ -6588,7 +6647,7 @@
 <p><strong>必查来源：</strong><a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播与材料</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月19日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-19.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-19</guid>
@@ -6684,7 +6743,7 @@
 <p><strong>必查来源：</strong><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播与材料</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
 ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月18日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-18.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-18</guid>
@@ -6819,7 +6878,7 @@
 <p><strong>必查来源：</strong><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播与材料</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
 ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月17日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-17.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-17</guid>
@@ -6912,7 +6971,7 @@
 <p><strong>补充来源：</strong><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播目录</a>｜<a href="https://www.reuters.com/business/besi-shares-fall-report-asml-is-working-rival-hybrid-bonding-product-2026-10-16/">Reuters：ASML混合键合专利线索与公司回应（2026年10月16日）</a></p>
 ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月16日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-16.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-16</guid>
@@ -7043,7 +7102,7 @@
 <p>必查来源：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播与材料</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月15日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-15.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-15</guid>
@@ -7151,7 +7210,7 @@
 <p>必查来源：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026录播与材料</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月14日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-14.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-14</guid>
@@ -7231,7 +7290,7 @@
 <ul><li>未把9月云栖大会旧材料重新包装为近24小时信息。</li><li>未核实到新的NPO/CPO量产BER、外置光源寿命、客户互操作或现场MTTR。</li><li>Meta 72加速器路线仍是预览，Helion配置在开发，Intel D-series处于送样，Rittal Power Sidecar为开发演示。</li></ul>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月13日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-13.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-13</guid>
@@ -7322,7 +7381,7 @@
 <p>必查来源：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/">2026 OCP Global Summit</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.expresscomputer.in/news/vertiv-delivers-indias-first-high-density-liquid-cooling-deployment-for-30-mw-of-ai-ready-capacity/139810/">Vertiv 30MW液冷项目公开报道</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月12日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-12.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-12</guid>
@@ -7454,7 +7513,7 @@
 <p>必查来源：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/">2026 OCP Global Summit</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月11日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-11.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-11</guid>
@@ -7542,7 +7601,7 @@
 <p>必查来源：<a href="https://techcommunity.microsoft.com/blog/azureinfrastructureblog/microsoft-at-ocp-global-summit-2026/4562337">Microsoft at OCP Global Summit 2026</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月10日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-10.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-10</guid>
@@ -7671,7 +7730,7 @@
 <p style="font-size:14px">必查来源：<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/">OCP Global Summit 2026</a>｜<a href="https://yunqi.aliyun.com/2026/">2026云栖大会官方网站</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月9日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-09.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-09</guid>
@@ -7797,7 +7856,7 @@
 <p style="font-size:14px">必查来源：<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://www.opencompute.org/news/explore-22-tracks-at-the-2026-ocp-global-summit/">OCP Global Summit 2026专题预告</a>｜<a href="https://yunqi.aliyun.com/2026/">2026云栖大会官方网站</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月8日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-08.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-08</guid>
@@ -7918,7 +7977,7 @@
 <p style="font-size:14px">必查来源：<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a>｜<a href="https://blogs.vultr.com/vultr-joins-national-compute">Vultr：National Compute Grid公开说明</a>｜<a href="https://yunqi.aliyun.com/2026/">2026云栖大会官方网站</a></p>
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月7日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-07.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-07</guid>
@@ -8032,7 +8091,7 @@
 
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月6日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-06.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-06</guid>
@@ -8180,7 +8239,7 @@
 
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月5日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-05.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-05</guid>
@@ -8324,7 +8383,7 @@
 
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月4日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-04.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-04</guid>
@@ -8430,7 +8489,7 @@
 
       ]]></description>
     </item>
-  <item>
+<item>
       <title>AI算力架构前沿简报｜2026年10月3日</title>
       <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-03.html</link>
       <guid isPermaLink="false">ai-supernode-brief-2026-10-03</guid>
@@ -8557,7 +8616,7 @@
 
       ]]></description>
     </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年10月2日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-02.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-10-02</guid>
@@ -8709,7 +8768,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年10月1日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-10-01.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-10-01</guid>
@@ -8875,7 +8934,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月30日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-30.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-30</guid>
@@ -9004,7 +9063,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月29日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-29.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-29</guid>
@@ -9140,7 +9199,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月28日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-28.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-28</guid>
@@ -9275,7 +9334,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月27日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-27.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-27</guid>
@@ -9365,7 +9424,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月26日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-26.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-26</guid>
@@ -9492,7 +9551,7 @@
 <p><strong>必查来源：</strong><a href="https://yunqi.aliyun.com/2026/live">2026云栖大会官方直播</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月25日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-25.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-25</guid>
@@ -9619,7 +9678,7 @@
 <p><strong>必查来源：</strong><a href="https://yunqi.aliyun.com/2026/agenda">2026云栖大会官方议程</a>｜<a href="https://yunqi.aliyun.com/2026/live">2026云栖大会官方直播</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月24日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-24.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-24</guid>
@@ -9745,7 +9804,7 @@
 <p><strong>必查来源：</strong><a href="https://yunqi.aliyun.com/2026/live">2026云栖大会官方直播</a>｜<a href="https://yunqi.aliyun.com/2026/agenda">2026云栖大会官方议程</a>｜<a href="https://newsletter.semianalysis.com/archive">SemiAnalysis公开归档</a></p>
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月23日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-23.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-23</guid>
@@ -9864,7 +9923,7 @@
 
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月22日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-22.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-22</guid>
@@ -9955,7 +10014,7 @@
 <p><strong>必查来源：</strong><a href="https://yunqi.aliyun.com/">2026云栖大会官方网站</a>｜<a href="https://yunqi.aliyun.com/2026/guide">云栖大会官方参会指南与日期</a>｜<a href="https://newsletter.semianalysis.com/p/computation-and-data-movement-for">SemiAnalysis：Computation and Data Movement for Inference（2026年9月21日）</a></p>
 ]]></description>
 </item>
-  <item>
+<item>
 <title>AI算力架构前沿简报｜2026年9月21日</title>
 <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-21.html</link>
 <guid isPermaLink="false">ai-supernode-brief-2026-09-21</guid>
@@ -10038,8 +10097,8 @@
 </ul>
 ]]></description>
 </item>
-  <item><title>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20-rss-check.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20-manual-check</guid><pubDate>Sun, 20 Sep 2026 08:31:00 +0800</pubDate><description><![CDATA[<h2>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</h2><p><strong>验收说明：</strong>本篇为人工触发的独立验收增刊；不替代今天05:00已发布的正式日报。</p><h2>本期判断：业务需求与超节点互联需要联合定义</h2><p>2026年9月19日，华为公布面向Agent计算的SuperPoD/SuperCluster进展，提出长时任务带来的首Token等待、互联带宽与内存占用压力。以上是厂商对应用趋势的描述，并非任一系统的独立性能实测。</p><h3>① 新变化与驱动</h3><p>Agent长期运行、模型推理阶段的状态读写增加，对计算资源组织和数据放置提出不同于单一吞吐量优化的要求。</p><h3>② 计算与数据特征</h3><p>硬件研究应区分Prefill、Decode和KV缓存路径，分别测量首Token时延、缓存命中率、跨设备迁移字节量与P99时延；不能仅由GPU峰值算力推断真实任务完成时间。</p><h3>③ 技术边界与架构推演</h3><p>在不增加未经验证的系统参数前提下，比较“紧耦合加速器域内放置KV”与“分级KV池化”两条路线的内存占用、网络带宽与调度代价。这里只提出研究问题，不声称哪条路线已有确定优势。</p><h3>④ 建议验证</h3><ul><li>按不同上下文长度采集实际KV读写/迁移量和首Token时延。</li><li>分别记录Scale-up与Scale-out链路峰值及P99利用率。</li><li>将缓存成本和故障恢复时间加入每任务成本模型。</li></ul><p><a href="https://www.huawei.com/en/news/2026/9/hc-agentic-thinkpro-pto-cann">原始来源：华为2026-09-19公开发布</a></p>]]></description></item>
-  <item><title>AI算力架构前沿简报｜2026年9月20日</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20</guid><pubDate>Sun, 20 Sep 2026 05:00:00 +0800</pubDate><description><![CDATA[<h2>今日判断</h2>
+<item><title>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20-rss-check.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20-manual-check</guid><pubDate>Sun, 20 Sep 2026 08:31:00 +0800</pubDate><description><![CDATA[<h2>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</h2><p><strong>验收说明：</strong>本篇为人工触发的独立验收增刊；不替代今天05:00已发布的正式日报。</p><h2>本期判断：业务需求与超节点互联需要联合定义</h2><p>2026年9月19日，华为公布面向Agent计算的SuperPoD/SuperCluster进展，提出长时任务带来的首Token等待、互联带宽与内存占用压力。以上是厂商对应用趋势的描述，并非任一系统的独立性能实测。</p><h3>① 新变化与驱动</h3><p>Agent长期运行、模型推理阶段的状态读写增加，对计算资源组织和数据放置提出不同于单一吞吐量优化的要求。</p><h3>② 计算与数据特征</h3><p>硬件研究应区分Prefill、Decode和KV缓存路径，分别测量首Token时延、缓存命中率、跨设备迁移字节量与P99时延；不能仅由GPU峰值算力推断真实任务完成时间。</p><h3>③ 技术边界与架构推演</h3><p>在不增加未经验证的系统参数前提下，比较“紧耦合加速器域内放置KV”与“分级KV池化”两条路线的内存占用、网络带宽与调度代价。这里只提出研究问题，不声称哪条路线已有确定优势。</p><h3>④ 建议验证</h3><ul><li>按不同上下文长度采集实际KV读写/迁移量和首Token时延。</li><li>分别记录Scale-up与Scale-out链路峰值及P99利用率。</li><li>将缓存成本和故障恢复时间加入每任务成本模型。</li></ul><p><a href="https://www.huawei.com/en/news/2026/9/hc-agentic-thinkpro-pto-cann">原始来源：华为2026-09-19公开发布</a></p>]]></description></item>
+<item><title>AI算力架构前沿简报｜2026年9月20日</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20</guid><pubDate>Sun, 20 Sep 2026 05:00:00 +0800</pubDate><description><![CDATA[<h2>今日判断</h2>
 <p><strong>今天的主线是：扩大算力不再只靠增加加速器，而要重新决定数据放在哪里、通过什么路径访问。</strong> 华为把NPO、统一编址和独立KV存储纳入新超节点方案；SemiAnalysis的Engram实验则说明，某些参数移出HBM后，反而可能减少所需GPU和通信。两条信号分别来自9月17日和18日，属于近7日回溯；前者是厂商发布及目标，后者是限定配置的研究实验，均不能直接外推为所有模型的最优架构。</p>
 <h2>信号总览</h2>
 <ul><li><strong>华为昇腾960：NPO与分层记忆共同进入超节点设计</strong>｜系统/光互联信号｜正式发布，完整系统交付待验证｜影响Scale-up、光源维护、CPU内存池及KV存储。</li><li><strong>Engram卸载：HBM容量需求可以由模型数据流改变</strong>｜模型/运行时信号｜第三方实验｜影响主存、PCIe访问、张量并行规模与NVMe数据路径。</li></ul>
@@ -10092,99 +10151,5 @@
 <p>本期已检索必查专题，并核对SemiAnalysis公开归档；“未发现”仅指本次可访问来源范围，不代表行业没有发布。</p>
 <ul><li><strong>SemiAnalysis：有新增。</strong> 9月18日Engram实验已入选；9月13日4-hi HBM文章属于成本与容量配置分析，其路线图判断不作为厂商已确认规格。</li><li><strong>超节点与NPO：有新增。</strong> 华为960/Hi-ONE已入选，但量产光引擎与完整超节点交付不能混同。</li><li><strong>CPO/OCS：</strong>未核实到近7日足以单列的新量产验收或现场可靠性数据。</li><li><strong>240kW以上单柜液冷/供电：</strong>未核实到新的完整供回水温、流量、压降、母排保护与维护参数；“全液冷”及系统节电数字不能代替这些工程条件。</li></ul>
 <p><a href="https://newsletter.semianalysis.com/archive">必查来源：SemiAnalysis公开归档</a></p>]]></description></item>
-  <item>
-<title>AI算力架构前沿简报｜2026年9月12日</title>
-<link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-12.html</link>
-<guid isPermaLink="false">ai-supernode-brief-2026-09-12</guid>
-<pubDate>Sat, 12 Sep 2026 05:00:00 +0800</pubDate>
-<description><![CDATA[
-
-<h2>今日判断</h2>
-<p><strong>今天最重要的变化，是地缘安全开始直接改写超大AI园区的拓扑。</strong>Reuters于9月11日报道，在伊朗导弹与无人机袭击造成海湾地区三座AWS数据中心受损后，阿联酋正重新评估原定集中于阿布扎比、总规划5GW的AI园区，可能把后续容量分散到多个地点，并研究地下化、防爆结构以及更强的备用电力与冷却。</p>
-<p>这不是已经批准的新版总图，首期1GW Stargate UAE仍在建设。真正的架构含义是：<strong>当物理攻击成为可信相关故障，单园区的电力、冷却、光纤和运维规模经济必须与跨站生存性共同优化；可用算力不再等于园区总MW，而取决于故障后仍能保留多少任务状态、数据与可服务Token产能。</strong></p>
-
-<h2>信号总览</h2>
-<ul>
-<li><strong>阿联酋重新评估5GW集中式AI园区，考虑分布式与物理加固</strong>｜部署拓扑/韧性信号｜Reuters多源报道；G42确认持续审查，最终方案未定｜影响Compute Block、跨站光网络、Checkpoint与权重复制、独立供电冷却、DPU安全域、RPO/RTO与MTTR</li>
-</ul>
-<hr>
-
-<h2>01｜阿联酋重估5GW单体AI园区：超节点规模经济开始让位于跨站生存性</h2>
-
-<h3>① 新变化是什么</h3>
-<p>2026年9月11日，Reuters援引六名知情人士报道称，阿联酋正在修订原定集中于阿布扎比约10平方英里（约26平方公里）、总规划容量5GW的UAE–U.S. AI Campus。四名消息人士称，较可能的方向是把后续数据中心分散到阿联酋多个地点；讨论中的措施还包括防空、地下建设、防爆混凝土、加强备用电力与冷却，以及把最敏感的军事数据放在山地站点。</p>
-<p>直接触发因素是2026年3月的伊朗导弹和无人机袭击：Reuters称，AWS在阿联酋的两座数据中心和巴林的一座数据中心受损，区域服务随后仍有中断。这把此前偏抽象的“区域风险”转化为已发生的电力、冷却、网络和现场运维相关故障。</p>
-<p><strong>成熟度必须严格区分：</strong>这是可信媒体基于匿名消息源的方案评估，不是阿联酋政府或G42已经公布的最终重构。G42对Reuters表示，项目仍按计划推进，但具体设计会持续按安全、韧性和运行标准审查；OpenAI也表示建设进展良好。G42此前正式公布的Stargate UAE首期为1GW，首个200MW集群预计2026年上线，该首期可能在加固后继续推进。Reuters无法确认新版总图距离定稿还有多远，也无法确定成本和工期影响。</p>
-
-<h3>② 为什么发生</h3>
-<p>集中式巨型园区原本有清晰经济逻辑：共用变电、发电、冷却、骨干网络、备件和专业人员，可以降低每MW资本成本；大规模连续Fabric也有利于强耦合训练，减少跨地域数据移动。阿联酋还希望用主权算力承接政府、商业和区域低时延推理需求。</p>
-<p>但导弹或无人机攻击不同于单设备故障。多个机房若共享同一电网走廊、燃料供应、冷却热汇、光纤入口和人员基地，传统N+1冗余可能同时失效。对国家级AI、政府与军事任务而言，停机损失还包含数据主权、指挥连续性和战略能力，而不只是少卖几小时GPU。</p>
-<p><strong>业务驱动力因此从“以最大单址规模降低Token成本”改为“在攻击后仍维持关键任务与主权服务”。</strong>分散部署会提高建设、网络和复制成本，但能缩小单次事件的故障半径；物理加固则用更高前期资本换取更低的灾难性中断概率。</p>
-
-<h3>③ 改变了什么计算或数据特征</h3>
-<p>单一5GW园区可以把大规模训练、权重存储、Checkpoint和推理集中在低时延局域网内。拆成多个站点后，Scale-up仍只能留在机架或本地超节点，强耦合训练也应尽量留在单站高速Fabric；跨站链路主要承担数据集、权重、Checkpoint、模型版本、Prefix缓存和可迁移推理状态的复制。</p>
-<p>这会把容量规划从“有多少加速器”改成“哪些任务能在多远距离上恢复”。训练需要决定Checkpoint频率与增量粒度；在线推理需要在站点失效前预热权重和热点缓存；Agent还要保存工具调用、外部副作用和长生命周期任务状态。复制越频繁，RPO越小，但对象存储、广域光链路和写放大越高。</p>
-<p>攻击造成的是突发、多域、长时间故障，而非可预告维护。电力、冷却、网络和控制面可能同时消失，系统必须在缺少源站确认的情况下判断任务是否已提交、是否重放以及哪些凭据仍有效。对应的关键负载不再只是All-Reduce，而是灾难状态下的高吞吐Checkpoint读写、加密复制、路由收敛和大批量实例重建。</p>
-<p>地下或山地设施还改变热与维护路径：外部空气、排热、供水、燃料、光纤和人员通道更集中，冷却设备检修与故障隔离可能更困难。公开信息尚未提供机柜功率或热工数据，不能判断这些选项对有效IT MW的实际影响。</p>
-
-<h3>④ 触碰了哪个技术边界</h3>
-<p><strong>开始失效的假设是：只要园区内部采用N+1或2N，扩大单址规模就会同时提高经济性与可用性。</strong></p>
-<p>首先触碰的是相关故障边界。备用发电、CDU和双路网络若仍位于同一攻击范围、共享燃料或共同路由，并不能抵御站点级破坏。传统可用区通常按设备和自然灾害设计；现在还要验证爆炸、空域威胁、通信封锁和现场人员不可达时的持续运行。</p>
-<p>其次是网络与状态边界。国家尺度距离无法延伸机架级Scale-up语义；跨站训练同步会受到光纤距离、带宽和故障收敛限制。分布式方案必须接受更小的强耦合计算岛，并用异步复制、任务重启或推理路由换取生存性。</p>
-<p>第三是资本与维护边界。防爆结构、地下建设、冗余电源与冷却会增加成本、工期和设备更换难度，也可能降低同一建筑面积可部署的IT MW。当前证据验证了既有数据中心受损和方案正在复核，<strong>但没有验证最终站点数量、抗毁等级、跨站带宽、RPO/RTO或加固后的Token成本。</strong></p>
-
-<h3>⑤ 可能催生什么硬件架构、新的技术需要</h3>
-<ul>
-<li><strong>已出现/已报道：</strong>G42的1GW Stargate UAE首期已经开工，首个200MW集群目标2026年上线；分散站点、地下化、防爆结构和更强备用电力/冷却正在评估，但尚未形成正式最终规格。</li>
-<li><strong>高概率方向：</strong>5GW总规划被拆成多个可独立供电、冷却、联网和运营的Compute Block；每个站点保留关键控制面、权重与最小可服务推理容量，避免中心站失效后全局停摆。</li>
-<li><strong>高概率方向：</strong>建立地理分离且路由多样的加密光网络和分级状态层。训练数据与Checkpoint采用增量复制，模型权重和Prefix缓存按业务热度预置；调度器按任务耦合度、数据主权、威胁等级和恢复目标选择站点。</li>
-<li><strong>高概率方向：</strong>DPU或智能NIC承担跨站加密、流量隔离、复制与快速重路由；身份、密钥、编排和审计控制面采用带外、不可由计算站点单独删除的副本，停机时能够撤销远端凭据和判断任务重放。</li>
-<li><strong>高概率方向：</strong>供电、冷却与备件按站点自治设计，关键Block配置更长自治时间、可隔离液路和模块化替换路径；验收加入多域同时失效、人员不可达和外部通信受限的演练。</li>
-<li><strong>尚待验证：</strong>最终拓扑是否会真正分散、首期1GW需做哪些修改、地下/山地设施的热排放与维护代价，以及分布式容量能否在不显著推高训练时间和每Token成本的情况下满足国家级RPO/RTO。</li>
-</ul>
-<p><strong>架构师结论：</strong>阿联酋项目把“园区越大越经济”的判断改成了一个约束优化问题：强耦合计算仍需要局部集中，但关键数据、控制面与可服务容量必须跨物理威胁域分散。未来国家级AI工厂的有效规模，应按一次站点级事件后仍可兑现的Token产能计算，而不是把所有名义MW相加。</p>
-<p><strong>建议跟踪：</strong></p>
-<ul>
-<li>最终总图、站点数量与各站IT MW，以及首期200MW/1GW的上线时间和加固变更；</li>
-<li>多站点权重、Checkpoint、Agent状态的复制带宽、RPO/RTO、冷启动时间与跨站推理P99；</li>
-<li>电源、燃料、冷却、光纤和控制面的物理独立度，以及防爆/地下方案的资本增量、有效IT MW、热工参数和MTTR。</li>
-</ul>
-<p><strong>来源：</strong><a href="https://www.reuters.com/world/middle-east/uae-revises-ai-data-center-plan-after-iranian-attacks-sources-say-2026-09-11/">Reuters对方案复核、AWS受损与成熟度的调查（2026年9月11日）</a>｜<a href="https://www.g42.ai/resources/news/global-tech-alliance-launches-stargate-uae">G42：Stargate UAE原始规模、参与方与首期计划</a></p>
-
-<h2>今日架构主线</h2>
-<p><strong>AI基础设施的故障域正在从芯片、Tray和机房扩大到城市与国家地理。</strong></p>
-<p>过去几天的主线是把合同、电源、液冷和定制硅封装成更大的Compute Block；今天的变化补上了反方向约束：Block越集中，单位容量越便宜，但一次物理事件造成的相关损失越大。架构需要在两种尺度之间分工：</p>
-<ul>
-<li>机架和单站内保留低时延Scale-up及强耦合训练，避免用国家尺度网络模拟本地Fabric；</li>
-<li>站点之间复制权重、Checkpoint、数据与关键任务状态，让推理和可重启作业能够迁移；</li>
-<li>电力、冷却、光纤、身份和控制面不能只做逻辑冗余，还要跨真实物理威胁域分离；</li>
-<li>容量验收从正常状态峰值扩展到攻击或灾难后的剩余服务率、RPO/RTO、恢复Token成本与MTTR。</li>
-</ul>
-<p><strong>下一代“超节点”不会无限扩大为一个不可分割的超级园区，而更可能是若干局部强耦合、全局弱耦合且状态可恢复的计算岛。</strong>规模经济仍然重要，但必须以最大可接受故障半径为上限。</p>
-
-<h2>未发现可信新增</h2>
-<p>本期优先扫描9月11日，并回溯近7日核查必查专题。除阿联酋AI园区韧性复核外，没有发现足以改变架构假设且此前未分析的新增事项。</p>
-<ul>
-<li>未发现SemiAnalysis在9月11日发布新的高价值独立文章；</li>
-<li>未发现新的独立超节点整机量产发布；</li>
-<li>未发现新的NPO、CPO或OCS量产规格、客户部署与可靠性数据；</li>
-<li>未发现240kW以上单柜新的供回水温、流量、压降、母排、保护或维护工程参数。</li>
-</ul>
-<p>腾讯投资的燧原科技IPO进展属于融资与资本市场信息，未带来新的芯片、互联、机柜或量产性能数据，不单列。有关AI安全减速、模型网络滥用和其他园区融资的报道，也未提供超越此前Agent安全控制面与容量交付主线的新架构事实。</p>
-]]></description>
-</item>
-
-
-    
-    
-    
-
-
-
-
-
-
-        
-
-  </channel>
+</channel>
 </rss>
