@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月17日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.72}article{overflow-wrap:anywhere}h1,h2{line-height:1.3}section{margin:2rem 0}a{color:inherit}li{margin:.45rem 0}</style></head><body><article>
+<h1>AI算力架构前沿简报｜2026年12月17日</h1>
+<p><strong>结论先行：</strong>过去24小时内最重要的新增公开资料，是中科曙光把国产超节点的产品边界从单一机型扩展为8/32/64/96/192卡系列，并首次把单柜192卡“一级全互连”、3.2TB/s单卡互连、800G RDMA、共享KV缓存池与500kW计算柜放进同一套十万卡方案。第二项为OCP会后回补：OpenCPX 1.0已为6.4/7.2Tb/s可插拔NPO/CPO插座建立电气、光学、机械、热与管理边界，但尚未证明现场MTTR、量产良率及全生命周期成本。</p>
+
+<section>
+<h2>1. 曙光scaleX系列：Scale-Up域上探192卡，十万卡方案开始按“超节点—网络—存储—设施”整体设计</h2>
+<p><strong>发生/发布日期：</strong>2026年12月15日；官方页面于本轮过去24小时窗口内被确认。</p>
+<p><strong>新变化（厂商一手实证）：</strong>中科曙光发布scaleX8、scaleX32、scaleX64、scaleX96、scaleX192。官方称scaleX96为单柜96卡一级全互连，FP4 604PFLOPS、统一编址显存27.65TB、聚合显存带宽690TB/s；scaleX192为单柜192卡一级全互连，FP4 1.2EFLOPS、统一编址显存55.3TB、聚合显存带宽1.38PB/s。scaleX8采用Scale-Up网络与计算节点解耦的风冷形态，可由12台服务器组成96卡超节点；32/64卡采用19英寸标准液冷箱式形态。</p>
+<p><strong>业务→数据特征：</strong>发布对象不再只是训练集群，而是万亿参数模型的训练、长上下文Prefill、Decode与规模化Token生产共用底座。官方明确提出单一超节点内进行Prefill/Decode分离，并以FlashNexus集中式存储构建共享KV缓存池；这意味着热点不只在GPU算力，还转移到统一显存地址空间、KV迁移/复用与推理侧随机访问。</p>
+<p><strong>触碰的边界：</strong>192卡一级全互连要求更高交换芯片radix、布线密度、故障域控制和机柜热密度；向十万卡扩展时，Scale-Up与Scale-Out的分界必须明确。官方给出的组合是单卡3.2TB/s高速互连加800G原生无损RDMA，但未公开3.2TB/s的单/双向口径、交换级数、非阻塞条件、拓扑、收敛比及collective实测，因此不能把“192卡一级全互连”自动解释为192卡任意流量下全带宽无阻塞。</p>
+<p><strong>硬件架构应对：</strong>scaleX把部署条件纳入产品分层：风冷机房通过网络/计算解耦复用既有设施，标准液冷箱适配19英寸机柜，96/192卡机型追求单柜大域。十万卡方案则以scaleX96为基本单元，配合ParaStor训练数据并行、FlashNexus共享KV缓存与800G RDMA，形成“柜内Scale-Up、跨柜Scale-Out、训练/推理分层存储”的系统架构。</p>
+<p><strong>厂商目标，不等于已验证部署：</strong>scalePod提出90%工厂预制、100MW AIDC 79天交付、单计算柜最高500kW、PUE&lt;1.15、核心设施适配未来三代算力。上述均为厂商方案目标；官方页面没有提供第三方验收、长期运行可用性、液冷维护窗口或500kW条件下的完整配电与冗余边界。</p>
+<p><strong>仍待确认：</strong>GPU具体型号、ScaleX交换芯片与协议、96/192卡物理拓扑、HBD边界、链路数量、FRU粒度、故障降级模式、3.2TB/s计量口径、500kW机柜的持续/峰值定义，以及scaleX192量产与交付状态。</p>
+<p>原始证据：<a href="https://www.sugon.com/cut?id=3091&nav_id=48">中科曙光官方发布（2026-12-15）</a></p>
+</section>
+
+<section>
+<h2>2. OCP会后回补：OpenCPX把NPO“可插拔”写进规范，但维护经济性仍是空白</h2>
+<p><strong>资料日期：</strong>OpenCPX 1.0发布于2026年9月16日；2026 OCP Global Summit录播/幻灯片目录于本轮回补核查。此项是会议资料补扫，不冒充过去24小时新发布。</p>
+<p><strong>新获得的量化证据（正式规范）：</strong>OpenCPX 1.0定义两类共封装/近封装插座与模块：Type-1最多32个高速信号通道，对应6.4Tb/s；Type-2最多36个通道，对应7.2Tb/s；主ASIC侧电气速率最高212.5Gb/s/lane。规范覆盖机械、电气、光口、热约束和CMIS管理，并同时支持外置激光模块（ELM/ELS）与内置激光模块（ILM）。OCP会后目录进一步确认IPEC专题中有OpenCPX、NPO部署、外置光源与标准化演讲及可下载材料。</p>
+<p><strong>业务→数据特征：</strong>当Scale-Up从128卡走向512/1000+卡时，链路总数和前面板光纤密度先于单芯片算力成为约束。6.4/7.2Tb/s近封装模块可缩短ASIC到光引擎的高损耗电路径，并用模块化插座减少整板绑定。</p>
+<p><strong>触碰的边界：</strong>规范解决的是“能否互配、如何插拔和管理”，不是“系统是否可维护”。它没有给出模块更换MTTR、插拔循环后的误码率、光纤现场操作时间、外置/内置光源故障域、备件比例、良率、价格或生命周期成本；也没有消除交换芯片radix、拓扑层数与collective流量带来的512/1000+卡扩展边界。</p>
+<p><strong>硬件架构推断：</strong>OpenCPX有望把NPO从板级定制件转成可定义FRU的插座族，使交换板与光模块供应链解耦，并允许同一插座路线选择外置或内置光源。但在真实系统中，是否可以带板维修、是否需要停柜、连接器清洁/校准流程及光源冗余，仍决定它相对LPO/CPO的TCO。现阶段应把它纳入原型验证，而不是直接作为“量产MTTR已解决”的证据。</p>
+<p>原始证据：<a href="https://www.opencpxmsa.org/wp-content/uploads/OpenCPX-Specification-v1.0.pdf">OpenCPX Specification 1.0（2026-09-16，PDF）</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a></p>
+</section>
+
+<section>
+<h2>会议雷达（未来90天 / 过去30天）</h2>
+<ul>
+<li><strong>DesignCon 2027：</strong>2027年2月2–4日，官方已开放议程；OIF列出448Gb/s电气信令与224Gb/s进展、AI光互连能效标准两场重点面板。</li>
+<li><strong>OFC 2027：</strong>技术会议2027年3月7–11日，展会3月9–11日；重点跟踪224/448G SerDes、1.6T/3.2T光模块、NPO/CPO互操作与外置光源。</li>
+<li><strong>NVIDIA GTC 2027：</strong>2027年3月14–18日，落在90天窗口末端；重点核查Rubin机柜功率、Scale-Up域、800VDC和液冷维护边界。</li>
+<li><strong>过去30天：</strong>SC26已结束；本轮未发现UALink官网新增未来活动。OCP 2026会后材料继续按OpenCPX/NPO、448G、800VDC与液冷可维护性补扫。</li>
+</ul>
+<p>官方入口：<a href="https://www.designcon.com/">DesignCon</a>；<a href="https://www.ofcconference.org/">OFC</a>；<a href="https://www.nvidia.com/gtc/faq/">NVIDIA GTC</a>；<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">OIF活动页</a></p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个RSS文件均可读取、具备RSS结束标记，最新条目的HTML归档均可访问；主日报在发布前最新为2026年12月16日，共90期。以下异常来自“公开RSS状态 + 可读取的任务运行记录”，不把Follow缓存延迟误判为任务故障：</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”任务目前处于暂停状态；最近一次任务运行是2026年12月15日，公开源最新仍为2026年10月27日。无更新不一定代表无条件触发，但“暂停”本身会阻止继续检查。</li>
+<li><strong>发布链路异常：</strong>竞品与成本周报任务于12月14日完成报告生成，但结果明确标注GitHub发布未完成；公开RSS仍停在12月7日。</li>
+<li><strong>发布链路异常：</strong>下一代架构专题公开RSS仍停在11月21日，AI Memory公开RSS仍停在11月20日；两项已超过各自周期+36小时。任务记录显示近期曾运行，但公开文件没有同步更新，因此更像“运行后发布未完成”，而非单纯缓存延迟。</li>
+<li>本轮仅做只读检查，未修改或恢复上述其他任务。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>scaleX192说明国产超节点正在把单柜Scale-Up域推向更大规模，但真正决定效率的已不是“卡数”本身，而是192卡域内的拓扑、非阻塞条件、故障降级与P/D/KV数据流映射。OpenCPX则说明光互连产业开始为可替换FRU建立统一插座；下一阶段最稀缺的公开证据将是现场MTTR、插拔可靠性、良率和全生命周期成本，而不是更多峰值Tb/s数字。</p>
+</section>
+</article></body></html>
