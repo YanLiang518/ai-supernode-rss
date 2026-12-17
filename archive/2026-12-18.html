@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月18日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.72}article{overflow-wrap:anywhere}h1,h2{line-height:1.3}section{margin:2rem 0}a{color:inherit}li{margin:.45rem 0}</style></head><body><article>
+<h1>AI算力架构前沿简报｜2026年12月18日</h1>
+<p><strong>结论先行：</strong>今日两条证据分别改写推理集群的安全边界与长上下文的内存/网络边界。第一，KV Cache加盐只能隔离缓存内容，若路由器仍按明文前缀做副本亲和，相同前缀会被定向到同一GPU队列并产生可观测的资源争用侧信道。第二，MiniMax MSA2把稀疏注意力、KV布局、SSD页、Context Parallel和跨节点NIC调度共同设计，在2.74T参数MoE模型中给出4倍KV缩减及512K上下文通信量化结果。</p>
+
+<section>
+<h2>1. RouteLeak：KV Cache加盐仍可能通过GPU队列争用泄露租户活动</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月15日提交，本轮过去24小时检索发现。</p>
+<p><strong>新变化（论文实证）：</strong>USC研究团队测试五种开源LLM路由器。不同cache salt使传统缓存命中识别率降至3%–13%，接近8%的随机猜测；但在三种仅按prompt文本建立副本亲和的路由器后，攻击者仍能通过响应时间判断受害者是否活跃。受害者与攻击者的KV块虽然位于不同命名空间，却会因相同前缀被送到同一副本、共享调度队列与GPU。实验中，将亲和键改成namespace-first后，受害前缀识别率由100%降至12%，接近10%猜测水平。</p>
+<p><strong>业务→数据特征：</strong>企业Agent、系统提示词、文档模板和多轮会话会大量复用公共长前缀。为提高Prefill利用率，路由器通常依据前缀命中概率将请求聚集到已有KV的副本；多租户服务因此把“缓存复用最大化”与“租户隔离”放进同一个放置决策。</p>
+<p><strong>触碰的边界：</strong>安全隔离不再止于KV块是否跨租户复用。即使cache salt正确传到执行引擎，副本选择、GPU队列、批处理器和负载均衡状态仍会形成共享侧信道。论文还发现被丢弃的chat salt，以及路由键漏掉图像和模板字段等实现问题。</p>
+<p><strong>硬件/系统架构应对：</strong>路由亲和键必须覆盖租户/缓存命名空间、模型或adapter、多模态输入、模板参数等所有影响计算的字段；路由器、KV目录和执行引擎需要共享一致的namespace定义。高安全等级服务还需考虑按租户或安全域划分副本池、调度队列和批处理窗口，并对GPU争用、TTFT分布及路由放置进行审计。代价是缓存命中率、批处理效率与隔离强度之间出现新的权衡。</p>
+<p><strong>证据边界：</strong>结果来自五种开源路由器与受控推理环境，不代表所有云服务均可被相同方式利用；背景流量、调度策略和速率限制会改变信号强度。但它足以推翻“只要KV Cache加盐，多租户隔离就已经完成”的架构假设。</p>
+<p>原始证据：<a href="https://arxiv.org/html/2612.23842v1">Contention Leakage Behind Cache-Aware LLM Routers（arXiv:2612.23842v1）</a></p>
+</section>
+
+<section>
+<h2>2. MiniMax MSA2：从“少算Attention”转向KV、SSD页与Scale-Up/Scale-Out通信协同设计</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月4日提交；本期作为7天外延回补，非过去24小时新发布。</p>
+<p><strong>新变化（团队实证）：</strong>MSA2已部署在2.74T参数MoE模型MiniMax-M4的每个Attention层。其shared-KV MQA用128个Query Head共享一个256维KV向量，使单Token、单层KV Cache较MiniMax-M3缩小4倍；FP8 Prefill和Decode的稀疏Attention TFLOP/s分别达到上一代MSA的4.48倍和8倍。上述是作者在其实现及比较配置上的结果，并非跨厂商端到端吞吐基准。</p>
+<p><strong>业务→数据特征：</strong>长时间Agent会把代码库、网页和工具历史累积到数十万乃至百万Token。Attention计算可通过稀疏化控制，但KV驻留容量、索引扫描、跨Context-Parallel通信和Decode阶段的按需加载开始主导系统效率。</p>
+<p><strong>触碰的边界：</strong>MSA2每次选择128个16-Token块，即2048 Token预算。两层lookahead提前进行索引评分和KV预取，使其与前序MoE及Expert-Parallel通信重叠，允许完整KV Cache放在主机内存或SSD。FP8下一个16-Token、256维共享KV块正好为4KB，对齐SSD页；这说明KV块大小开始由模型质量、GPU kernel粒度与存储页共同决定。</p>
+<p><strong>网络量化证据：</strong>在1000个512K Token训练样本、CP=64条件下，按可见因果mask裁剪KV交换，相比全量all-gather减少68.7%通信；节点级请求合并又将剩余跨节点流量从每rank平均135.8K降至31.0K KV Token。三阶段分层交换利用柜内Scale-Up先条带化流量，使每NIC最大负载由直接交换的266.9K降至39.2K Token，下降85.3%。</p>
+<p><strong>硬件架构应对：</strong>长上下文系统需要把HBM作为热块缓存、主机内存/SSD作为容量层，并使KV块尺寸、DMA/SSD页和预取窗口一致；节点内依赖高带宽Scale-Up做条带和聚合，节点间Scale-Out只传每目的节点一次的KV段。NIC不应简单绑定单个CP rank，而应允许同一Scale-Up域内共享/均衡跨节点出口。Copy Engine和一侧通信接口的重要性上升，因为通信本身若占用计算单元，会与MoE竞争。</p>
+<p><strong>待验证：</strong>论文没有给出外置SSD实际介质、PCIe链路、端到端TTFT/TPOT、SSD写放大与寿命、缓存失配惩罚或不同GPU平台复现结果；“支持完整KV offload”不能直接等同于生产环境已经以SSD稳定服务。</p>
+<p>原始证据：<a href="https://arxiv.org/html/2612.07395">MiniMax Sparse Attention 2（arXiv:2612.07395）</a></p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天的重点仍为DesignCon 2027（2月2–4日）、OIF Q1会议（2月22–26日）、OFC 2027（技术会议3月7–11日）和GTC 2027（3月14–18日）。本轮未发现相对昨日足以进入正文的新议程变更。OCP 2026会后目录继续补扫NPO FRU/MTTR、448G、800VDC和液冷维护材料，但没有找到新的、可公开引用的NPO现场MTTR或全生命周期成本量化数据。</p>
+<p>官方入口：<a href="https://www.designcon.com/">DesignCon</a>；<a href="https://www.ofcconference.org/">OFC</a>；<a href="https://www.nvidia.com/gtc/faq/">NVIDIA GTC</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026会后资料</a></p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个既有RSS文件均可读取，XML具备完整RSS结构，最新条目的归档链接均可访问。主日报发布前最新为2026年12月17日，共90期。</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”任务仍处于暂停状态，最后运行于12月15日，公开源最新为10月27日；暂停会阻止后续条件检查，不能解释为“近期没有触发项”。</li>
+<li><strong>发布链路异常：</strong>竞品与成本周报任务12月14日已生成报告但明确标注GitHub发布未完成，公开源仍停在12月7日。</li>
+<li><strong>持续超期：</strong>下一代架构专题公开源停在11月21日；AI Memory公开源停在11月20日。AI Memory本周计划运行时间在今日稍晚，不能把今日尚未执行视作故障，但上一周期运行后仍未完成公开发布。</li>
+<li>本轮只读检查，没有修改、恢复或代替其他任务。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>推理基础设施正在同时出现两个变化：向上，路由/调度必须成为安全隔离边界，不能把安全责任只交给KV引擎；向下，长上下文KV块正成为跨HBM、主存、SSD以及Scale-Up/Scale-Out网络共同调度的数据对象。下一代推理超节点的核心指标将不只包括Token/s与显存容量，还应加入namespace一致性、队列隔离、KV块迁移粒度、NIC热点和存储页对齐。</p>
+</section>
+</article></body></html>
