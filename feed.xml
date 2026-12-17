@@ -5,11 +5,66 @@
     <link>https://github.com/YanLiang518/ai-supernode-rss</link>
     <description>聚焦 AI 超节点、GPU/加速芯片、Scale-up 互联、NPO/CPO、液冷、供电与头部厂商架构动态。</description>
     <language>zh-cn</language>
-    <pubDate>Thu, 17 Dec 2026 05:00:00 +0800</pubDate>
-    <lastBuildDate>Thu, 17 Dec 2026 05:00:00 +0800</lastBuildDate>
+    <pubDate>Fri, 18 Dec 2026 05:00:00 +0800</pubDate>
+    <lastBuildDate>Fri, 18 Dec 2026 05:00:00 +0800</lastBuildDate>
     <ttl>15</ttl>
     <atom:link href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/feed.xml" rel="self" type="application/rss+xml"/>
   <item>
+    <title>AI算力架构前沿简报｜2026年12月18日</title>
+    <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-18.html</link>
+    <guid isPermaLink="false">ai-supernode-brief-2026-12-18</guid>
+    <pubDate>Fri, 18 Dec 2026 05:00:00 +0800</pubDate>
+    <description><![CDATA[<article>
+<h1>AI算力架构前沿简报｜2026年12月18日</h1>
+<p><strong>结论先行：</strong>今日两条证据分别改写推理集群的安全边界与长上下文的内存/网络边界。第一，KV Cache加盐只能隔离缓存内容，若路由器仍按明文前缀做副本亲和，相同前缀会被定向到同一GPU队列并产生可观测的资源争用侧信道。第二，MiniMax MSA2把稀疏注意力、KV布局、SSD页、Context Parallel和跨节点NIC调度共同设计，在2.74T参数MoE模型中给出4倍KV缩减及512K上下文通信量化结果。</p>
+
+<section>
+<h2>1. RouteLeak：KV Cache加盐仍可能通过GPU队列争用泄露租户活动</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月15日提交，本轮过去24小时检索发现。</p>
+<p><strong>新变化（论文实证）：</strong>USC研究团队测试五种开源LLM路由器。不同cache salt使传统缓存命中识别率降至3%–13%，接近8%的随机猜测；但在三种仅按prompt文本建立副本亲和的路由器后，攻击者仍能通过响应时间判断受害者是否活跃。受害者与攻击者的KV块虽然位于不同命名空间，却会因相同前缀被送到同一副本、共享调度队列与GPU。实验中，将亲和键改成namespace-first后，受害前缀识别率由100%降至12%，接近10%猜测水平。</p>
+<p><strong>业务→数据特征：</strong>企业Agent、系统提示词、文档模板和多轮会话会大量复用公共长前缀。为提高Prefill利用率，路由器通常依据前缀命中概率将请求聚集到已有KV的副本；多租户服务因此把“缓存复用最大化”与“租户隔离”放进同一个放置决策。</p>
+<p><strong>触碰的边界：</strong>安全隔离不再止于KV块是否跨租户复用。即使cache salt正确传到执行引擎，副本选择、GPU队列、批处理器和负载均衡状态仍会形成共享侧信道。论文还发现被丢弃的chat salt，以及路由键漏掉图像和模板字段等实现问题。</p>
+<p><strong>硬件/系统架构应对：</strong>路由亲和键必须覆盖租户/缓存命名空间、模型或adapter、多模态输入、模板参数等所有影响计算的字段；路由器、KV目录和执行引擎需要共享一致的namespace定义。高安全等级服务还需考虑按租户或安全域划分副本池、调度队列和批处理窗口，并对GPU争用、TTFT分布及路由放置进行审计。代价是缓存命中率、批处理效率与隔离强度之间出现新的权衡。</p>
+<p><strong>证据边界：</strong>结果来自五种开源路由器与受控推理环境，不代表所有云服务均可被相同方式利用；背景流量、调度策略和速率限制会改变信号强度。但它足以推翻“只要KV Cache加盐，多租户隔离就已经完成”的架构假设。</p>
+<p>原始证据：<a href="https://arxiv.org/html/2612.23842v1">Contention Leakage Behind Cache-Aware LLM Routers（arXiv:2612.23842v1）</a></p>
+</section>
+
+<section>
+<h2>2. MiniMax MSA2：从“少算Attention”转向KV、SSD页与Scale-Up/Scale-Out通信协同设计</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月4日提交；本期作为7天外延回补，非过去24小时新发布。</p>
+<p><strong>新变化（团队实证）：</strong>MSA2已部署在2.74T参数MoE模型MiniMax-M4的每个Attention层。其shared-KV MQA用128个Query Head共享一个256维KV向量，使单Token、单层KV Cache较MiniMax-M3缩小4倍；FP8 Prefill和Decode的稀疏Attention TFLOP/s分别达到上一代MSA的4.48倍和8倍。上述是作者在其实现及比较配置上的结果，并非跨厂商端到端吞吐基准。</p>
+<p><strong>业务→数据特征：</strong>长时间Agent会把代码库、网页和工具历史累积到数十万乃至百万Token。Attention计算可通过稀疏化控制，但KV驻留容量、索引扫描、跨Context-Parallel通信和Decode阶段的按需加载开始主导系统效率。</p>
+<p><strong>触碰的边界：</strong>MSA2每次选择128个16-Token块，即2048 Token预算。两层lookahead提前进行索引评分和KV预取，使其与前序MoE及Expert-Parallel通信重叠，允许完整KV Cache放在主机内存或SSD。FP8下一个16-Token、256维共享KV块正好为4KB，对齐SSD页；这说明KV块大小开始由模型质量、GPU kernel粒度与存储页共同决定。</p>
+<p><strong>网络量化证据：</strong>在1000个512K Token训练样本、CP=64条件下，按可见因果mask裁剪KV交换，相比全量all-gather减少68.7%通信；节点级请求合并又将剩余跨节点流量从每rank平均135.8K降至31.0K KV Token。三阶段分层交换利用柜内Scale-Up先条带化流量，使每NIC最大负载由直接交换的266.9K降至39.2K Token，下降85.3%。</p>
+<p><strong>硬件架构应对：</strong>长上下文系统需要把HBM作为热块缓存、主机内存/SSD作为容量层，并使KV块尺寸、DMA/SSD页和预取窗口一致；节点内依赖高带宽Scale-Up做条带和聚合，节点间Scale-Out只传每目的节点一次的KV段。NIC不应简单绑定单个CP rank，而应允许同一Scale-Up域内共享/均衡跨节点出口。Copy Engine和一侧通信接口的重要性上升，因为通信本身若占用计算单元，会与MoE竞争。</p>
+<p><strong>待验证：</strong>论文没有给出外置SSD实际介质、PCIe链路、端到端TTFT/TPOT、SSD写放大与寿命、缓存失配惩罚或不同GPU平台复现结果；“支持完整KV offload”不能直接等同于生产环境已经以SSD稳定服务。</p>
+<p>原始证据：<a href="https://arxiv.org/html/2612.07395">MiniMax Sparse Attention 2（arXiv:2612.07395）</a></p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天的重点仍为DesignCon 2027（2月2–4日）、OIF Q1会议（2月22–26日）、OFC 2027（技术会议3月7–11日）和GTC 2027（3月14–18日）。本轮未发现相对昨日足以进入正文的新议程变更。OCP 2026会后目录继续补扫NPO FRU/MTTR、448G、800VDC和液冷维护材料，但没有找到新的、可公开引用的NPO现场MTTR或全生命周期成本量化数据。</p>
+<p>官方入口：<a href="https://www.designcon.com/">DesignCon</a>；<a href="https://www.ofcconference.org/">OFC</a>；<a href="https://www.nvidia.com/gtc/faq/">NVIDIA GTC</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026会后资料</a></p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个既有RSS文件均可读取，XML具备完整RSS结构，最新条目的归档链接均可访问。主日报发布前最新为2026年12月17日，共90期。</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”任务仍处于暂停状态，最后运行于12月15日，公开源最新为10月27日；暂停会阻止后续条件检查，不能解释为“近期没有触发项”。</li>
+<li><strong>发布链路异常：</strong>竞品与成本周报任务12月14日已生成报告但明确标注GitHub发布未完成，公开源仍停在12月7日。</li>
+<li><strong>持续超期：</strong>下一代架构专题公开源停在11月21日；AI Memory公开源停在11月20日。AI Memory本周计划运行时间在今日稍晚，不能把今日尚未执行视作故障，但上一周期运行后仍未完成公开发布。</li>
+<li>本轮只读检查，没有修改、恢复或代替其他任务。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>推理基础设施正在同时出现两个变化：向上，路由/调度必须成为安全隔离边界，不能把安全责任只交给KV引擎；向下，长上下文KV块正成为跨HBM、主存、SSD以及Scale-Up/Scale-Out网络共同调度的数据对象。下一代推理超节点的核心指标将不只包括Token/s与显存容量，还应加入namespace一致性、队列隔离、KV块迁移粒度、NIC热点和存储页对齐。</p>
+</section>
+</article>]]></description>
+  </item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月17日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-17.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-17</guid>
@@ -10098,58 +10153,5 @@
 ]]></description>
 </item>
 <item><title>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20-rss-check.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20-manual-check</guid><pubDate>Sun, 20 Sep 2026 08:31:00 +0800</pubDate><description><![CDATA[<h2>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</h2><p><strong>验收说明：</strong>本篇为人工触发的独立验收增刊；不替代今天05:00已发布的正式日报。</p><h2>本期判断：业务需求与超节点互联需要联合定义</h2><p>2026年9月19日，华为公布面向Agent计算的SuperPoD/SuperCluster进展，提出长时任务带来的首Token等待、互联带宽与内存占用压力。以上是厂商对应用趋势的描述，并非任一系统的独立性能实测。</p><h3>① 新变化与驱动</h3><p>Agent长期运行、模型推理阶段的状态读写增加，对计算资源组织和数据放置提出不同于单一吞吐量优化的要求。</p><h3>② 计算与数据特征</h3><p>硬件研究应区分Prefill、Decode和KV缓存路径，分别测量首Token时延、缓存命中率、跨设备迁移字节量与P99时延；不能仅由GPU峰值算力推断真实任务完成时间。</p><h3>③ 技术边界与架构推演</h3><p>在不增加未经验证的系统参数前提下，比较“紧耦合加速器域内放置KV”与“分级KV池化”两条路线的内存占用、网络带宽与调度代价。这里只提出研究问题，不声称哪条路线已有确定优势。</p><h3>④ 建议验证</h3><ul><li>按不同上下文长度采集实际KV读写/迁移量和首Token时延。</li><li>分别记录Scale-up与Scale-out链路峰值及P99利用率。</li><li>将缓存成本和故障恢复时间加入每任务成本模型。</li></ul><p><a href="https://www.huawei.com/en/news/2026/9/hc-agentic-thinkpro-pto-cann">原始来源：华为2026-09-19公开发布</a></p>]]></description></item>
-<item><title>AI算力架构前沿简报｜2026年9月20日</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20</guid><pubDate>Sun, 20 Sep 2026 05:00:00 +0800</pubDate><description><![CDATA[<h2>今日判断</h2>
-<p><strong>今天的主线是：扩大算力不再只靠增加加速器，而要重新决定数据放在哪里、通过什么路径访问。</strong> 华为把NPO、统一编址和独立KV存储纳入新超节点方案；SemiAnalysis的Engram实验则说明，某些参数移出HBM后，反而可能减少所需GPU和通信。两条信号分别来自9月17日和18日，属于近7日回溯；前者是厂商发布及目标，后者是限定配置的研究实验，均不能直接外推为所有模型的最优架构。</p>
-<h2>信号总览</h2>
-<ul><li><strong>华为昇腾960：NPO与分层记忆共同进入超节点设计</strong>｜系统/光互联信号｜正式发布，完整系统交付待验证｜影响Scale-up、光源维护、CPU内存池及KV存储。</li><li><strong>Engram卸载：HBM容量需求可以由模型数据流改变</strong>｜模型/运行时信号｜第三方实验｜影响主存、PCIe访问、张量并行规模与NVMe数据路径。</li></ul>
-<h2>01｜华为将NPO与独立KV层组合：超节点需要同时设计光链路和数据放置</h2>
-<p><strong>① 新变化是什么</strong></p>
-<p>2026年9月17日，华为发布昇腾960超节点：官方规格为4096卡、正交架构和全液冷，采用7.2T、内置光源的Hi-ONE NPO引擎。华为称Hi-ONE已量产，但同场公布的960DT、960PR分别以2027年第一季度、第三季度就绪为目标，<strong>不能据此认定完整960超节点已经规模交付</strong>。</p>
-<p>配套方案还包括鲲鹏统一内存池及基于UnifiedBus的OceanStor M900 PB级KV缓存层。这使新品信号不只是更大的加速器互联域，而是计算、主存和推理状态层一起定义。<a href="https://www.huawei.com/cn/news/2026/9/hc-ascend960-supernode">华为产品公告</a>｜<a href="https://www.huawei.com/cn/news/2026/9/hc-wang-keynote">华为主题演讲</a></p>
-<p><strong>② 为什么发生</strong></p>
-<p>厂商给出的驱动是更大模型和更长程Agent。<strong>本简报判断：实际经济问题是减少通信等待、重复Prefill及昂贵显存被低复用状态占据的时间。</strong> 客户购买更多芯片后，如果数据搬运和状态恢复仍处在关键路径，新增投资不会同比变成有效任务吞吐。</p>
-<p>NPO试图降低高密互联的电路径与器件开销；独立KV层试图保留可复用状态。二者解决不同问题，只有运行时共同调度，才可能形成端到端收益。</p>
-<p><strong>③ 改变了什么计算或数据特征</strong></p>
-<p>以下为架构推演：数据至少要分成加速器持续访问的热工作集、CPU侧执行与检索数据，以及跨请求复用的KV。统一地址表达并不意味着这些数据具有相同访问时延，更不意味着可无代价地远端访问。</p>
-<p>KV命中时可减少重复计算，但必须支付取回时间；未命中或缓存拥塞时，则可能同时占用网络和Prefill算力。大互联域因此不仅需要高峰值带宽，还要隔离集合通信、KV搬运和存储流量，防止缓存恢复冲击训练或Decode尾时延。</p>
-<p><strong>④ 触碰了哪个技术边界</strong></p>
-<p><strong>失效的假设是：“扩大统一内存域，就能把远端容量当作本地HBM使用”。</strong> 首先遇到的是访问局部性与拥塞尾时延；其次是故障域扩大后的重试和恢复成本。</p>
-<p>物理侧，内置光源减少外部供光接口，却把光源寿命、热环境与NPO更换边界耦合。光引擎故障究竟更换模块、板卡还是Tray，会直接影响停机损失。</p>
-<p>华为宣称系统节电超过550kW、可用度99.8%；这些是<strong>厂商口径</strong>，并非单柜功率或独立现场可靠性验证。本期来源未给出充分的测试时长、故障定义和维护时间分布。<a href="https://www.huawei.com/cn/news/2026/9/hc-ascend960-supernode">华为产品公告</a></p>
-<p><strong>⑤ 可能催生什么硬件架构、新的技术需要</strong></p>
-<ul><li><strong>已出现：</strong>NPO超节点、CPU统一内存池和独立KV存储被纳入同一产品体系；这是发布范围，不等于全部完成客户验收。</li><li><strong>高概率方向：</strong>调度器按数据热度和恢复成本配置HBM、主存及KV层，网络为状态搬运提供独立队列、限速和遥测。</li><li><strong>高概率方向：</strong>NPO设计需要明确光源与光引擎的FRU边界，结合链路退化预警、可旁路路径、连接器清洁和液路隔离，缩小维修影响面。</li><li><strong>尚待验证：</strong>内置光源的实际寿命与现场MTTR，以及远端KV在真实长上下文并发下是否仍有净收益。不能由统一编址推断缓存一致性或任意负载透明迁移。</li></ul>
-<p><strong>架构师结论：</strong>应把NPO和KV层作为一个系统联合验收：前者降低搬运代价，后者改变搬运对象；仅验证单链路带宽不足以证明推理收益。</p>
-<p><strong>建议跟踪：</strong></p>
-<ul><li>完整系统供货、客户规模，以及7.2T带宽的方向、编码和有效载荷口径；</li><li>KV命中率、取回P99、重复Prefill减少量及与集合通信混跑时的退化；</li><li>光源温度/寿命、Pre-FEC BER、FRU更换范围和维修时是否需要停液。</li></ul>
-<p><strong>来源：</strong><a href="https://www.huawei.com/cn/news/2026/9/hc-ascend960-supernode">华为昇腾960发布（9月17日）</a>｜<a href="https://www.huawei.com/cn/news/2026/9/hc-wang-keynote">华为路线图及系统说明（9月17日）</a></p>
-<h2>02｜Engram参数卸载可能减少GPU数量：便宜容量必须通过完整数据路径兑现</h2>
-<p><strong>① 新变化是什么</strong></p>
-<p>2026年9月18日，SemiAnalysis发布Engram卸载实验。其DeepSeek-V4.1-Flash配置包含约189GiB的Engram表；在B300测试中，转移到主存后可由TP4降至TP2，报告的性能—成本曲线部分区间改善最高约1.6倍。其未优化SSD路径则劣于主存路径。</p>
-<p><strong>成熟度为研究者自测，不是普遍性能承诺。</strong> 本期只采用公开可读实验内容，不推断付费部分，也不采用其中未经独立核实的未来GPU规格。<a href="https://newsletter.semianalysis.com/p/engrams-embedding-entendre-codesign">SemiAnalysis实验报告</a></p>
-<p><strong>② 为什么发生</strong></p>
-<p>原始Engram研究将部分局部模式处理改成按Token标识进行条件查表，地址可提前确定，为预取与计算重叠创造条件。论文是机制背景，不是本周新发布。<a href="https://arxiv.org/abs/2601.07372">Engram论文</a></p>
-<p><strong>本简报判断：商业目标不是“尽量不用HBM”，而是避免仅为容纳低稠密度访问的参数表而购买更多GPU。</strong> 如果移出一张大表能减少模型副本所需设备数，节省的不仅是显存，还可能包括通信、供电和副本调度成本。</p>
-<p><strong>③ 改变了什么计算或数据特征</strong></p>
-<p>这类访问与逐层读取大块稠密权重不同：总表很大，单次只取少量行，并可在使用前预取。容量需求与每Token实际搬运量因此分离。</p>
-<p>以下为推演：硬件需要关注小粒度读取效率、预取提前量、NUMA位置和主存访问尾延迟。冷启动、并发突增或请求分布变化会降低重叠效果；平均带宽足够不代表每个查表结果都能按时到达。</p>
-<p>还须区分三类对象：<strong>Engram是模型参数，KV是请求计算状态，Agent记忆是应用状态。</strong> 它们的更新、共享和权限语义不同，不能只因为都叫“记忆”就合并成同一种缓存。</p>
-<p><strong>④ 触碰了哪个技术边界</strong></p>
-<p><strong>失效的假设是：“完整参数必须常驻HBM”，以及反过来的“SSD更便宜，推理必然更便宜”。</strong></p>
-<p>SemiAnalysis的SSD实现经过CPU行收集和传输，即使文件页已在内存缓存中，协调开销仍存在；该实验未启用GDS。因此它验证的是特定端到端实现的不足，不能证明所有NVMe卸载路线无效。<a href="https://newsletter.semianalysis.com/p/engrams-embedding-entendre-codesign">实验方法及限制</a></p>
-<p>本简报判断：真正边界是预取能否隐藏访问时延，以及腾出的容量是否允许减少GPU、增加有效并发或改用更便宜服务器。如果设备数量不变、页缓存继续占用主存，账面上的低价存储可能没有兑现任何系统节省。</p>
-<p><strong>⑤ 可能催生什么硬件架构、新的技术需要</strong></p>
-<ul><li><strong>已出现：</strong>研究实现了主存卸载，并测试了本地SSD文件映射路径；收益依赖具体模型、运行时和硬件配置。</li><li><strong>高概率方向：</strong>推理节点按“HBM热计算＋可预取主存参数表”配置，而不是按总参数字节线性增加GPU。</li><li><strong>高概率方向：</strong>CPU内存通道、NUMA绑定和GPU—主存访问成为选型指标；运行时提供批量查表、异步预取、去重及缓存遥测。</li><li><strong>尚待验证：</strong>直接存储访问、专用搬运引擎或远端内存池能否改善冷读；只有端到端测量证明有收益，才有理由增加DPU、CXL或NVMe-oF层级。</li></ul>
-<p><strong>架构师结论：</strong>模型结构可能改变最优超节点大小。先判断“为计算配GPU”还是“为容量配GPU”，再决定扩大Scale-up还是增强主存数据路径。</p>
-<p><strong>建议跟踪：</strong></p>
-<ul><li>相同质量、上下文、并发及延迟SLA下，TP2/TP4的有效吞吐、设备数和每任务成本；</li><li>每Token查表字节、预取命中率、主存访问P99与CPU占用；</li><li>SSD冷缓存/热缓存分别测试，并分解介质读取、CPU协调、传输和GPU等待时间。</li></ul>
-<p><strong>来源：</strong><a href="https://newsletter.semianalysis.com/p/engrams-embedding-entendre-codesign">SemiAnalysis：Engram卸载实验（9月18日）</a>｜<a href="https://arxiv.org/abs/2601.07372">Engram原始论文</a>｜<a href="https://github.com/SemiAnalysisAI/InferenceX">InferenceX公开仓库</a></p>
-<h2>今日架构主线</h2>
-<p><strong>更大的互联域与更小的计算副本并不矛盾：共同目标是减少完成任务所需的昂贵数据移动。</strong></p>
-<p>华为路线扩大可互联的计算与记忆资源范围；Engram实验提示，某些模型可通过改变参数放置减少副本GPU数。架构师不应预设“越大越好”或“卸载越多越好”，而应先画清热权重、条件参数表、KV与应用状态的访问路径，再选择最小足够的计算域。</p>
-<p>验收应同时记录任务质量、P99、GPU数量、HBM占用、跨层字节、链路故障和恢复时间。只有把通信、缓存与维护成本纳入，光互联和内存分层才可能转化为有效产出。</p>
-<h2>未发现可信新增</h2>
-<p>本期已检索必查专题，并核对SemiAnalysis公开归档；“未发现”仅指本次可访问来源范围，不代表行业没有发布。</p>
-<ul><li><strong>SemiAnalysis：有新增。</strong> 9月18日Engram实验已入选；9月13日4-hi HBM文章属于成本与容量配置分析，其路线图判断不作为厂商已确认规格。</li><li><strong>超节点与NPO：有新增。</strong> 华为960/Hi-ONE已入选，但量产光引擎与完整超节点交付不能混同。</li><li><strong>CPO/OCS：</strong>未核实到近7日足以单列的新量产验收或现场可靠性数据。</li><li><strong>240kW以上单柜液冷/供电：</strong>未核实到新的完整供回水温、流量、压降、母排保护与维护参数；“全液冷”及系统节电数字不能代替这些工程条件。</li></ul>
-<p><a href="https://newsletter.semianalysis.com/archive">必查来源：SemiAnalysis公开归档</a></p>]]></description></item>
 </channel>
 </rss>
