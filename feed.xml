@@ -5,11 +5,73 @@
     <link>https://github.com/YanLiang518/ai-supernode-rss</link>
     <description>聚焦 AI 超节点、GPU/加速芯片、Scale-up 互联、NPO/CPO、液冷、供电与头部厂商架构动态。</description>
     <language>zh-cn</language>
-    <pubDate>Fri, 18 Dec 2026 05:00:00 +0800</pubDate>
-    <lastBuildDate>Fri, 18 Dec 2026 05:00:00 +0800</lastBuildDate>
+    <pubDate>Sat, 19 Dec 2026 05:00:00 +0800</pubDate>
+    <lastBuildDate>Sat, 19 Dec 2026 05:00:00 +0800</lastBuildDate>
     <ttl>15</ttl>
     <atom:link href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/feed.xml" rel="self" type="application/rss+xml"/>
   <item>
+    <title>AI算力架构前沿简报｜2026年12月19日</title>
+    <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-19.html</link>
+    <guid isPermaLink="false">ai-supernode-brief-2026-12-19</guid>
+    <pubDate>Sat, 19 Dec 2026 05:00:00 +0800</pubDate>
+    <description><![CDATA[<article>
+<h1>AI算力架构前沿简报｜2026年12月19日</h1>
+<p><strong>结论先行：</strong>今日两项研究都在纠正“只堆更宽网络”的直觉。MoE Decode的跨尺度仿真表明，互联瓶颈必须拆成带宽、跳时延、同步等待和共享专家串行化：小Batch加带宽几乎无效，拓扑优劣有时不如专家放置、Multicast和推测解码重要。另一项异构集群研究则显示，加GPU或升级RDMA链路都可能降低成本效率，必须由Prefill/Decode负载和模型部署共同决定。</p>
+
+<section>
+<h2>1. MoE Decode跨尺度归因：带宽不是唯一、也不总是首要的互联瓶颈</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月15日提交，本轮过去24小时检索发现。</p>
+<p><strong>新变化（论文模型与仿真实证）：</strong>华为研究团队提出“Boundness”，把每个节点的Decode步时精确归因到计算、HBM访问、网络传输、网络跳时延和等待最慢节点的同步时间。模型以DeepSeek‑V3 Decode为主负载，从System-on-Wafer NoC回放到机架、Pod和集群网络，并用公开微基准以及CloudMatrix384、H100集群、GB200 NVL72等部署数据进行校验。</p>
+<p><strong>业务→数据特征：</strong>Prefill/Decode分离后，MoE Decode每步只生成一个Token、算术强度低，却要把Activation发往Top‑k专家。DeepSeek‑V3包含256个路由专家、一个所有Token都访问的共享专家和Top‑8路由；因此网络流量、热专家、共享专家串行化和最慢节点等待会同时进入每Token时延。</p>
+<p><strong>触碰的边界：</strong>论文显示，小Batch下通信主要受跳时延影响，甚至总运行时间仍可能由HBM读取主导，此时增加链路宽度收益很小；大Batch才会进入带宽敏感区，直至再次撞上内存瓶颈。研究覆盖的2TB/s wafer fabric上，不同Batch的吞吐跨度为2.0–167 kToken/s，说明“需要多少互联带宽”不能脱离Batch和并发度回答。</p>
+<p><strong>三项更有效的杠杆：</strong></p>
+<ul>
+<li><strong>共享专家复制：</strong>把所有Token必经的共享专家复制到多节点，消除单节点结构性串行化，但增加权重驻留和HBM容量开销。</li>
+<li><strong>Dispatch方式：</strong>路由器级Multicast相对点对点All-to-All可把注入的MoE字节减少1.7倍，但在该SoW场景中Decode时间相近，说明减流量不必然减少关键路径。</li>
+<li><strong>推测解码：</strong>把固定网络时延摊到多个被接受Token上；当系统受Latency而非Bandwidth限制时，可能比加宽链路更有效。</li>
+</ul>
+<p><strong>硬件架构应对：</strong>Scale-Up域设计应先用实际MoE Trace测量E/D比、共享专家位置、热专家分布、Batch和可接受的推测长度，再决定交换带宽与拓扑。交换芯片应支持低开销Multicast、精细拥塞遥测及专家迁移；GPU/HBM容量设计需要为热专家或共享专家复制预留空间。对128/512/1000+卡域，首要问题可能不是再提高单卡Tb/s，而是减少同步尾部和跨域专家访问。</p>
+<p><strong>证据边界：</strong>核心结论来自Trace驱动离散事件仿真及公开部署校验，不是同一模型在全部硬件上的端到端实机对比；不同Kernel效率、路由策略和生产流量可能改变各项占比。</p>
+<p>原始证据：<a href="https://arxiv.org/html/2612.24012">Where the Interconnect Time Goes in MoE Decode（arXiv:2612.24012v1）</a></p>
+</section>
+
+<section>
+<h2>2. Refit：异构GPU池中，加卡或升级网络都可能“越投越低效”</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月10日提交，本期作为7天外延回补。</p>
+<p><strong>新变化（论文实证）：</strong>Meta、剑桥、伯克利等团队提出Refit，把异构推理集群的两类投资——增加/移除不同GPU，以及在TCP级以太网与RDMA链路间升级或降级——用统一成本模型评估，并联合搜索模型部署方案。在两个模型、三类负载和两个NVIDIA/AMD异构集群上，作者报告相对“仅优化现有集群上的模型部署”，平均成本效率提高45%、最高70%；相对只调GPU平均提高12%，相对只调互联平均提高34%。</p>
+<p><strong>业务→数据特征：</strong>模型迭代速度远快于机房设备折旧周期，旧代和多厂商GPU会长期共存。Prefill偏计算吞吐，Decode偏HBM带宽与容量；P/D分离还要求两类设备之间传输中间状态，因此同一网络升级对不同模型、上下文长度、SLA和并发度的价值完全不同。</p>
+<p><strong>触碰的边界：</strong>研究发现，把GPU加到错误阶段可让成本效率下降最多34%；当链路不是瓶颈或部署根本不使用跨机通信时，升级网络会使成本效率下降最多11%。网络升级还会改变加卡收益：某案例中，单独升级链路带来3%提升，却把加卡原本28%的提升压低到22%，说明两类投资不能独立评审。</p>
+<p><strong>硬件架构应对：</strong>未来推理集群应从固定同构超节点转向按负载重组的资源池：计算型GPU承担Prefill，HBM带宽/容量更强的设备承担Decode；只有当KV或中间状态传输进入关键路径时才使用RDMA。网络SKU、NIC数量和交换层级需要支持按池调整，而不是所有服务器统一配置最高档互联。跨厂商P/D组合还需要统一张量格式、传输协议、遥测和SLA调度。</p>
+<p><strong>工程推断：</strong>这给“同构/异构算力模块混插”提供了经济性依据，但论文操作的是集群资源和物理链路配置，不能直接证明不同厂商GPU适合在同一个紧耦合Scale-Up一致性域内混插。更现实的近期形态是异构资源池或不同P/D阶段分别同构、阶段之间通过标准RDMA连接。</p>
+<p><strong>证据边界：</strong>45%和70%是有限模型、负载和成本假设下的论文结果；采购价格、软件移植、故障备件、运维技能和跨厂商通信兼容成本会显著改变实际收益。</p>
+<p>原始证据：<a href="https://arxiv.org/html/2612.15982">Refit: Model- and Workload-Driven Reconfiguration of Cross-Vendor Clusters（arXiv:2612.15982v1）</a></p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天重点仍为DesignCon 2027、OIF Q1会议、OFC 2027和GTC 2027；本轮未发现足以改变昨日基线的新议程。OCP 2026会后补扫仍聚焦Scale-Up光链路Flap、NPO可维护性、448G共封装铜和800VDC。海光DCU‑4G出现了第三方规格报道，但本轮未取得足够完整的厂商原始规格，未把288GB、7.2TB/s等二手参数纳入设计基线。</p>
+<p>会后资料入口：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a></p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个RSS文件均可读取并具备完整RSS结构，最新归档链接可访问。主日报发布前最新为2026年12月18日，共90期。</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”仍处于暂停状态，最后运行于12月15日，公开源停在10月27日。</li>
+<li><strong>竞品周报：</strong>12月14日报告已生成但GitHub发布未完成，公开源仍停在12月7日。</li>
+<li><strong>AI Memory：</strong>12月18日任务确实运行完成，但结果明确记录Notion新增0项、RSS未发布；公开源仍停在11月20日，因此这是知识沉淀/发布闭环未完成，不是Follow缓存延迟。</li>
+<li><strong>下一代架构专题：</strong>公开源停在11月21日；本周任务计划在今日06:00运行，当前尚未到执行时间，不能把本次尚未运行判定为今日故障，但此前公开源已持续超期。</li>
+<li>本轮仅做只读健康检查，没有修改或恢复其他任务。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>对MoE推理而言，互联设计的目标应从“最大化单卡带宽”转成“最小化每个被接受Token的端到端关键路径”：共享专家复制处理串行化，Multicast处理重复字节，专家放置处理跨域通信，推测解码摊薄固定时延。对异构集群而言，GPU与网络也不应分别采购和评估，而应以具体模型的Prefill/Decode比例、上下文、SLA和现有资产共同决定。</p>
+</section>
+</article>]]></description>
+  </item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月18日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-18.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-18</guid>
@@ -10152,6 +10214,5 @@
 </ul>
 ]]></description>
 </item>
-<item><title>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</title><link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-20-rss-check.html</link><guid isPermaLink="false">ai-supernode-brief-2026-09-20-manual-check</guid><pubDate>Sun, 20 Sep 2026 08:31:00 +0800</pubDate><description><![CDATA[<h2>AI算力架构前沿简报｜2026年9月20日·即时验收增刊</h2><p><strong>验收说明：</strong>本篇为人工触发的独立验收增刊；不替代今天05:00已发布的正式日报。</p><h2>本期判断：业务需求与超节点互联需要联合定义</h2><p>2026年9月19日，华为公布面向Agent计算的SuperPoD/SuperCluster进展，提出长时任务带来的首Token等待、互联带宽与内存占用压力。以上是厂商对应用趋势的描述，并非任一系统的独立性能实测。</p><h3>① 新变化与驱动</h3><p>Agent长期运行、模型推理阶段的状态读写增加，对计算资源组织和数据放置提出不同于单一吞吐量优化的要求。</p><h3>② 计算与数据特征</h3><p>硬件研究应区分Prefill、Decode和KV缓存路径，分别测量首Token时延、缓存命中率、跨设备迁移字节量与P99时延；不能仅由GPU峰值算力推断真实任务完成时间。</p><h3>③ 技术边界与架构推演</h3><p>在不增加未经验证的系统参数前提下，比较“紧耦合加速器域内放置KV”与“分级KV池化”两条路线的内存占用、网络带宽与调度代价。这里只提出研究问题，不声称哪条路线已有确定优势。</p><h3>④ 建议验证</h3><ul><li>按不同上下文长度采集实际KV读写/迁移量和首Token时延。</li><li>分别记录Scale-up与Scale-out链路峰值及P99利用率。</li><li>将缓存成本和故障恢复时间加入每任务成本模型。</li></ul><p><a href="https://www.huawei.com/en/news/2026/9/hc-agentic-thinkpro-pto-cann">原始来源：华为2026-09-19公开发布</a></p>]]></description></item>
 </channel>
 </rss>
