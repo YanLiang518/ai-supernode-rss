@@ -5,11 +5,65 @@
     <link>https://github.com/YanLiang518/ai-supernode-rss</link>
     <description>聚焦 AI 超节点、GPU/加速芯片、Scale-up 互联、NPO/CPO、液冷、供电与头部厂商架构动态。</description>
     <language>zh-cn</language>
-    <pubDate>Sat, 19 Dec 2026 05:00:00 +0800</pubDate>
-    <lastBuildDate>Sat, 19 Dec 2026 05:00:00 +0800</lastBuildDate>
+    <pubDate>Sun, 20 Dec 2026 05:00:00 +0800</pubDate>
+    <lastBuildDate>Sun, 20 Dec 2026 05:00:00 +0800</lastBuildDate>
     <ttl>15</ttl>
     <atom:link href="https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/feed.xml" rel="self" type="application/rss+xml"/>
   <item>
+    <title>AI算力架构前沿简报｜2026年12月20日</title>
+    <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-20.html</link>
+    <guid isPermaLink="false">ai-supernode-brief-2026-12-20</guid>
+    <pubDate>Sun, 20 Dec 2026 05:00:00 +0800</pubDate>
+    <description><![CDATA[<article>
+<h1>AI算力架构前沿简报｜2026年12月20日</h1>
+<p><strong>结论先行：</strong>今日两条公开证据分别把AI集群的“网络比例”和“供电边界”具体化。Lux正式投运并公开用户指南后，可以看到一套504节点、4032 GPU的生产系统如何把每GPU 288GB HBM3E、8TB/s本地带宽、153.6GB/s节点内Infinity Fabric和400G Ultra Ethernet组合起来；它不是追求超大单层Scale-Up域，而是以8卡节点、强Scale-Out和本地NVMe支撑AI+HPC混合负载。OCP会后补充资料则把800VDC从方向性叙事推进到660kW电源柜、90kW DC/DC、98.5%峰值效率、液冷电源3U降至2U及2.5MW CDU等工程量级，同时也说明54V不会立即退出机柜。</p>
+
+<section>
+<h2>1. Lux正式投运：8卡节点＋每GPU 400G网络，而不是把Scale-Up域无限放大</h2>
+<p><strong>发生/发布日期：</strong>2026年12月18日举行正式投运仪式；OLCF用户指南本轮确认可用。</p>
+<p><strong>新变化（运营实证＋官方规格）：</strong>美国橡树岭国家实验室的Lux已经正式投运。公开用户指南给出504个计算节点、4032个MI355X GPU；每节点含2颗64核EPYC 9575F、3TB DDR5、8颗MI355X及8块3.2TB NVMe。每GPU配置288GB HBM3E、峰值8TB/s HBM带宽，节点合计2.304TB HBM与64TB/s本地显存带宽。官方系统页同时给出每GPU一张400G Ultra Ethernet NIC。</p>
+<p><strong>业务→计算/数据特征：</strong>Lux同时服务传统HPC、AI训练/推理及科学数据工作流，并在Slurm与Kubernetes之间动态调整分区。科学AI需要大模型训练，也需要从Orion并行文件系统读取既有仿真数据，并把中间数据落到节点本地NVMe；因此系统不是单一“最大GPU互联域”，而是CPU内存、HBM、节点NVMe、共享Lustre和网络共同参与的数据层级。</p>
+<p><strong>触碰的边界：</strong>节点内每GPU通过单条GPU-GPU Infinity Fabric连接，官方给出的双向峰值合计为153.6GB/s；每GPU的Scale-Out端口为400Gb/s，即50GB/s。单卡节点内/节点外峰值带宽比例约3.1:1，明显低于把大量GPU置于超高带宽全互联域的路线。与此同时，每GPU 8TB/s HBM带宽又比400G网络高约160倍，意味着跨节点并行若频繁交换细粒度张量，很容易从本地内存带宽转入网络瓶颈。</p>
+<p><strong>硬件架构应对：</strong>这类架构更适合通过拓扑感知的张量/流水/数据并行，把高频通信限制在8卡节点内，把梯度、专家或检查点的较粗粒度流量送入Ultra Ethernet；每GPU独立400G NIC可减少节点内单NIC热点，但也要求交换网络提供负载均衡、拥塞控制和故障隔离。8块本地NVMe则可承担数据暂存、检查点及可能的KV/权重容量层，避免所有I/O直接冲击共享文件系统。</p>
+<p><strong>证据边界：</strong>153.6GB/s是官方链路峰值，不等于8卡任意两点均可同时获得该带宽；用户指南没有给出所有Collective的实测曲线。40 ExaFLOPS FP4、20 ExaFLOPS FP8等是峰值系统指标，也不代表具体模型的端到端利用率。</p>
+<p>原始证据：<a href="https://newsroom.amd.com/news/powered-by-amd-the-lux-supercomputer-accelerates-us-science-and-sovereign-ai/">AMD：Lux正式投运，2026-12-18</a>；<a href="https://docs.olcf.ornl.gov/systems/lux_user_guide.html">OLCF Lux User Guide</a>；<a href="https://www.olcf.ornl.gov/olcf-resources/compute-systems/lux/">OLCF Lux系统规格</a></p>
+</section>
+
+<section>
+<h2>2. OCP会后量化：800VDC先进入电源骨干，54V转换位置才是节点架构分水岭</h2>
+<p><strong>发生/发布日期：</strong>OCP Global Summit 2026于10月披露产品；Delta于2026年12月10日发布会后技术解读。本条属于过去30天会议资料补扫，不冒充过去24小时新闻。</p>
+<p><strong>新变化（厂商公开规格与目标）：</strong>Delta披露660kW 800VDC In-Row Power Rack，含480kW备电；90kW DC/DC Power Shelf把800VDC转换为50V，峰值效率最高98.5%。配套还包括5000A液冷母排、最高2.5MW液到液CDU，以及把液冷电源Shelf由3U缩至2U的规划。其Power Center部署准备度目标为2027年第二季度，属于厂商目标而非已完成规模部署。</p>
+<p><strong>业务→电力特征：</strong>GPU训练和Agent推理带来高平均功率与快速功率摆幅。800VDC在相同功率下显著降低电流和铜截面，但GPU/交换Tray仍需要较低电压；同时短时功率峰值需要机柜附近储能，较长时间的负载整形则可以上移到Power Block或设施级储能。</p>
+<p><strong>触碰的边界：</strong>如果800VDC只到机柜边缘、再集中转换为50/54V，现有Tray生态可以保留，但低压大电流路径仍存在；若DC/DC继续下沉到Sub-Rack或Tray，铜排缩短，却会把转换损耗、热量、绝缘和高压维护边界带进计算节点。30kW风冷电源示例中风扇约耗200W，约为额定输出的0.7%；液冷电源的价值因此不仅是体积，还包括把转换热直接带出白区。</p>
+<p><strong>硬件架构应对：</strong>近期更可信的过渡形态是“800VDC骨干＋机柜内50/54V转换＋局部液冷”，并配合热插拔PDB、分区故障保护和短时储能。原生800VDC机柜则需要重新定义连接器互锁、残余能量释放、爬电距离、液路隔离和FRU边界。三台热插拔泵面向零停机目标，但公开资料只说明结构与目标，尚未给出现场MTTR、泵失效率或全生命周期成本。</p>
+<p><strong>证据边界：</strong>98.5%为峰值转换效率，不是全负载曲线；3U→2U是拟议液冷设计；“零停机”是目标。公开资料仍不足以证明800VDC在生产数据中心的规模化可靠性，也没有给出与传统AC/54V方案统一口径的CAPEX、维护工时及寿命成本。</p>
+<p>原始证据：<a href="https://www.delta-americas.com/en-US/news/40307">Delta OCP会后技术解读，2026-12-10</a>；<a href="https://www.delta-americas.com/en-US/news/40272">Delta OCP产品披露，2026-10-15</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a></p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天继续重点跟踪DesignCon 2027（2月2–4日）、OIF Q1会议（2月22–26日）、OFC 2027（3月7–11日）和NVIDIA GTC 2027（3月14–18日）。本轮OCP补扫的新增价值集中在800VDC工程量级；关于128/512/1000+ Scale-Up域、NPO现场FRU/MTTR、448G量产良率和全生命周期成本，仍未发现新的、可公开引用的生产实测。云栖2026 AL144/AL64/SNPO/ALink也没有新增官方量化披露，因此不重复旧会期资料。</p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个RSS文件均可读取，RSS结构完整，最新归档链接均可访问。主日报发布前最新为2026年12月19日，共90期。</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”仍处于暂停状态，最后运行于12月15日；公开源停在10月27日。暂停会阻止条件检查，不能解释为“没有触发项”。</li>
+<li><strong>下一代架构专题：</strong>12月19日06:00任务已成功运行并生成800VDC专题，但结果明确记录“尚未写入GitHub，未完成发布核验”；公开RSS仍停在11月21日。这是发布闭环失败，不是Follow缓存。</li>
+<li><strong>竞品与成本周报：</strong>12月14日报告已生成但GitHub发布未完成，公开源仍停在12月7日。</li>
+<li><strong>AI Memory：</strong>12月18日任务已运行，但未完成Notion写入和RSS发布；公开源仍停在11月20日。</li>
+<li>本轮只读检查其他任务，没有修改、恢复或代替它们。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>Lux和800VDC资料共同说明，下一代AI系统的边界不是单一“卡数”指标：在计算侧，8卡高本地带宽节点可以通过每GPU独立Scale-Out扩展到数千卡，但软件必须把高频通信留在节点内；在设施侧，800VDC可以先作为高压骨干进入机柜，而真正改写节点机械、热与维护设计的是DC/DC转换和储能下沉到何处。评估超节点应同时记录GPU域、网络域、电源故障域和液冷维护域，不能把它们默认成同一边界。</p>
+</section>
+</article>]]></description>
+  </item>
+<item>
     <title>AI算力架构前沿简报｜2026年12月19日</title>
     <link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-12-19.html</link>
     <guid isPermaLink="false">ai-supernode-brief-2026-12-19</guid>
@@ -10130,89 +10184,5 @@
 
 <p><strong>必查来源：</strong><a href="https://yunqi.aliyun.com/">2026云栖大会官方网站</a>｜<a href="https://yunqi.aliyun.com/2026/guide">云栖大会官方参会指南与日期</a>｜<a href="https://newsletter.semianalysis.com/p/computation-and-data-movement-for">SemiAnalysis：Computation and Data Movement for Inference（2026年9月21日）</a></p>
 ]]></description>
-</item>
-<item>
-<title>AI算力架构前沿简报｜2026年9月21日</title>
-<link>https://raw.githubusercontent.com/YanLiang518/ai-supernode-rss/main/archive/2026-09-21.html</link>
-<guid isPermaLink="false">ai-supernode-brief-2026-09-21</guid>
-<pubDate>Mon, 21 Sep 2026 05:00:00 +0800</pubDate>
-<description><![CDATA[
-<h2>今日判断</h2>
-<p><strong>今天最重要的变化不是新的GPU或光模块，而是AI园区的扩容成本、负荷行为和项目透明度开始成为强制准入条件。</strong>美国众议院在9月16日以417票对3票通过《Ratepayer Protection Act》，要求州监管机构考虑让100MW以上大型计算负荷承担为其建设的新增发电和输电成本；9月18日，Virginia又发布Data Center Accountability Framework，并签署Executive Order 22，把项目保密、25MW以上审批、负荷突变、备用发电和前期财务承诺放进同一治理框架。</p>
-<p>这些措施的成熟度并不相同：联邦法案尚未完成立法，Virginia只有部分行政指令已立即生效，25MW门槛和多项成本分配要求仍待2027年州立法。真正的架构含义是：<strong>AI工厂不能再把电网扩容、功率阶跃和社区成本视为机房外部问题；可融资、可审批、可柔性运行的“能源Block”正在成为Compute Block的一部分。</strong></p>
-
-<h2>信号总览</h2>
-<ul>
-  <li><strong>美国联邦与Virginia把增量电网成本、负荷突变和透明度纳入AI园区准入</strong>｜政策/商业模式/设施架构信号｜联邦法案已过众议院但未成为法律；Virginia部分行政动作已生效，其余待立法｜影响选址、并网、储能、UPS/母线、功率感知调度、备用电源、液冷和容量融资</li>
-</ul>
-
-<hr>
-
-<h2>01｜AI园区开始承担增量电网成本与负荷责任：超节点扩容从“拿到MW”转向“证明每个MW可融资、可控制、可被社区接受”</h2>
-
-<h3>① 新变化是什么</h3>
-<p>2026年9月16日，美国众议院以<strong>417票对3票</strong>通过H.R. 9340《Ratepayer Protection Act》。法案针对单一站点或园区峰值需求至少100MW的大型计算负荷，要求州公用事业监管机构考虑一项标准：由这类负荷承担因其接入而新增的发电、输电及相关电网成本，避免转嫁给既有用户。CBO在9月9日发布了该法案成本估算，确认其已由众议院能源与商业委员会报告。</p>
-<p><strong>成熟度必须严格区分：</strong>众议院表决是已确认事实，但法案尚未完成参议院审议和总统签署，因此不是现行联邦法律；而且文本主要要求州监管机构“考虑标准”，并非直接建立全国统一电价。</p>
-<p>9月18日，Virginia州长Abigail Spanberger发布Data Center Accountability Framework并签署Executive Order 22。立即生效的行政动作包括：禁止州行政机构就数据中心项目签署或要求保密协议、制作地方规划与社区参与工具包、加快噪声规则、审查柴油等备用发电运行。框架同时提出供2027年州议会审议的更大范围措施，包括取消数据中心自动开发许可、要求<strong>25MW以上</strong>项目取得地方批准、加强开发商前期财务承诺、把PJM及新增电力基础设施成本更多分配给大型负荷，并要求数据中心避免需求骤变危及电网。</p>
-<p><strong>新增之处不是一项环保口号，而是把项目透明度、成本归属、负荷动态、备用发电和许可节奏合并为同一个市场准入条件。</strong>Virginia的框架提案不能写成已经全部生效；但作为全球数据中心高度集中的地区，其方向足以改变园区开发商和算力客户的前期设计输入。</p>
-
-<h3>② 为什么发生</h3>
-<p>AI园区需要变电站、输电线路、发电能力和备用系统先于服务器投产。若这些长寿命资产由普通用户共同承担，而数据中心项目随后延期、缩容或取消，居民和企业仍可能支付搁浅成本。Virginia官方还明确针对“投机项目占用土地、资源和能源基础设施”的问题，提出更强的前期财务承诺。</p>
-<p>对政府而言，驱动力是限制电价、用水、噪声和排放的外部成本，并恢复地方社区对选址的知情权。对公用事业而言，需要区分真正可落地的负荷与重复申请、纸面GW，才能决定何时建设发电和输配电资产。对AI公司而言，目标仍是更快获得可用电力，但交换条件正在从“承诺未来负荷”升级为<strong>预付或担保增量基础设施、披露项目影响，并证明负荷可以在电网事件中受控</strong>。</p>
-<p><strong>本简报判断：</strong>变化根源是AI投资周期与电网资产周期严重错配。加速器约18—24个月迭代一次，输电、发电和许可却可能持续多年；如果需求证明与成本分配仍按传统普通负荷处理，项目失败风险就会被转移给电网和社区，最终反过来阻塞所有AI容量。</p>
-
-<h3>③ 改变了什么计算或数据特征</h3>
-<p>过去园区常以平均MW和年度电量描述需求，新规则会迫使运营商暴露更细的负荷特征：最大同时功率、爬坡速率、作业启动阶跃、最低不可中断负荷、可削减时长、备用发电持续时间，以及训练和在线推理各自的SLA。</p>
-<p>训练通常形成长时间高底载，但Checkpoint、故障恢复和大批作业重启会产生阶跃；在线推理与Agent负载则具有分钟级乃至秒级突发。若园区必须为峰值及其电网增量成本负责，<strong>“什么时候用电、能否短时封顶、哪些任务可迁移”会直接进入每Token和每任务成本</strong>。</p>
-<p>这还会改变容量预留。开发商若需更高前期财务承诺，就更难用未经客户确认的整片GW园区长期占用并网队列。Compute Block更可能按已签客户、设备交期和可交付电力分期建设；调度器则需要把电池荷电状态、母线余量、CDU热余量和电网事件与GPU队列放在同一时间轴上。</p>
-
-<h3>④ 触碰了哪个技术边界</h3>
-<p><strong>开始失效的假设是：取得名义并网容量后，电网成本和负荷稳定性属于公用事业，超节点只需在园区内部满足功率上限。</strong></p>
-<p>首先触碰的是资本交付边界。100MW以上园区可能需要专用变电、输电和新增发电；若成本必须由项目承担，机柜、GPU和土地不再是最主要的前期资本，电力基础设施担保及取消责任会影响融资和建设顺序。政策方向已经确认，但具体费率、担保比例和取消费用尚未形成全国统一规则，经济幅度仍待验证。</p>
-<p>其次是动态稳定边界。园区平均负荷平稳，并不代表数百个高密机柜同时升频、恢复作业或切换备用电源时不会冲击局部母线和电网。Virginia明确提出防止电力需求突然变化的标准，说明爬坡率与可控性正在从运维指标上升为准入指标；公开文件尚未给出允许的MW/秒、响应时间或违约惩罚。</p>
-<p>第三是备用电源与可靠性边界。限制现场天然气、审查柴油机并提高排放要求，会减少用化石燃料“绕过并网”的空间。电池可以吸收秒到分钟级功率变化，却不能自动替代长时间备用；若只减少发电机而没有分级负载、跨站迁移和可验证的恢复策略，可靠性风险会被转移到应用SLA。</p>
-
-<h3>⑤ 可能催生什么硬件架构、新的技术需要</h3>
-<ul>
-  <li><strong>已出现：</strong>Virginia已通过Executive Order 22立即启动行政机构NDA限制、地方工具包、噪声规则加速和备用发电审查；联邦众议院已形成针对100MW以上大型计算负荷的成本归属框架。其余Virginia措施与联邦法案仍处于待立法或待完成程序阶段。</li>
-  <li><strong>高概率方向：</strong>园区以“能源Block＋Compute Block＋热管理Block”分期签约和验收。每个Block绑定已担保客户、实际并网MW、UPS/电池响应、CDU容量、网络拓扑及投产日期，避免用纸面园区总容量代替可运行算力。</li>
-  <li><strong>高概率方向：</strong>作业调度器与BMS、UPS、母线、BMC、CDU和DCIM共享遥测。训练作业可在电网事件前Checkpoint并封顶，批处理可延迟，在线推理保留功率与冷却余量；DPU或管理控制器执行分级降载而不是整柜掉电。</li>
-  <li><strong>高概率方向：</strong>电池从传统UPS升级为功率整形层，吸收GPU负载阶跃并减少峰值连接容量；高压直流或800VDC、固态变压器和热储能只有在全链路损耗、保护选择性、消防与MTTR经过验证后才会成为默认方案。</li>
-  <li><strong>高概率方向：</strong>备用能力按“秒级电池、分钟级负载迁移、长时电源或跨站恢复”分层；液冷控制也必须支持功率封顶后的流量与温度快速变化，避免电气降载后出现冷却控制振荡。</li>
-  <li><strong>尚待验证：</strong>100MW与25MW门槛最终是否立法、州际差异会否驱动项目迁移，以及限制现场燃气后，电池、清洁自备电源和广域负载迁移能否在成本与可靠性上填补缺口。</li>
-</ul>
-
-<blockquote><p><strong>架构师结论：</strong>电力监管正在把“负荷质量”变成AI系统的一项产品规格。下一代超节点不仅要证明能消耗多少MW，还要证明谁为增量电网买单、功率如何爬升、发生电网事件时哪些任务可降级，以及项目取消时谁承担搁浅资产。不能被融资、审批和调度共同兑现的MW，不应计入可售Token产能。</p></blockquote>
-
-<h3>建议跟踪</h3>
-<ul>
-  <li>H.R. 9340的参议院进展、最终文本，以及州监管机构是否建立100MW以上负荷的专门费率、担保、退出费和成本追踪。</li>
-  <li>Virginia 2027年立法是否落实25MW地方审批、PJM成本分配、现场燃气限制和负荷突变标准；明确哪些条款是现行行政要求。</li>
-  <li>园区级最大爬坡率、BESS功率/时长、可中断负荷比例、功率封顶下任务完成率，以及合同MW转化为按期通电IT MW的比例。</li>
-</ul>
-
-<p><strong>来源：</strong><a href="https://www.governor.virginia.gov/newsroom/news-releases/2026/september-releases/name-1123696-en.html">Virginia州长办公室：Data Center Accountability Framework与Executive Order 22（2026年9月18日）</a>｜<a href="https://www.governor.virginia.gov/media/governorvirginiagov/governor-of-virginia/pdf/Data-Center-Accountability-Framework.pdf">Virginia官方框架PDF</a>｜<a href="https://apnews.com/article/f073380caa61b720fa424590b5bc7c87">AP：众议院417票对3票通过数据中心电力成本法案（2026年9月16日）</a>｜<a href="https://www.cbo.gov/publication/62762">CBO：H.R. 9340成本估算（2026年9月9日）</a>｜<a href="https://www.reuters.com/world/us/virginia-tightens-data-center-restrictions-amid-political-backlash-2026-09-18/">Reuters：Virginia框架与成熟度核实（2026年9月18日）</a></p>
-
-<h2>今日架构主线</h2>
-<p><strong>AI基础设施的竞争单位正在从“拥有多少芯片和合同MW”变成“能否把每个MW变成可获批、可融资、可动态控制的生产容量”。</strong></p>
-<ul>
-  <li>成本归属决定项目是否值得建设，以及增量输电、发电和储能由谁担保；</li>
-  <li>负荷爬坡与可中断性决定电网能否容纳高密GPU，而不只是年度耗电量；</li>
-  <li>备用电源、液冷和跨站调度决定功率事件是否演变为任务失败；</li>
-  <li>透明度与地方审批决定纸面土地和MW能否转化为按期上线的Compute Block。</li>
-</ul>
-<p>这会把软硬件联动推到更前：模型训练的Checkpoint策略、推理容量冗余、BESS尺寸、母线保护、CDU控制和项目融资必须使用同一组故障与负荷假设。<strong>今后的“电力就绪”不应只看变电站是否通电，而应验证在规定爬坡、封顶和备用约束下，系统仍能完成多少满足SLA的任务。</strong></p>
-
-<h2>未发现可信新增</h2>
-<p>本期优先扫描9月20日，并回溯近7日核查必查专题；以下“未发现”仅指本次可访问和可核实来源。</p>
-<ul>
-  <li><strong>SemiAnalysis：</strong>未发现9月20日新的独立高价值文章；9月18日Engram卸载实验已在上一期分析，不重复。</li>
-  <li><strong>超节点新品：</strong>未发现相较9月17日华为昇腾960新增的独立整机规格或规模交付证据；相关二次报道不作为新信号。</li>
-  <li><strong>NPO/CPO/OCS与光互联：</strong>GlobalFoundries与Marvell在9月17日宣布扩大AI数据中心互联芯片产能合作，但未披露新的NPO/CPO形态、每比特功耗、客户验收或现场可靠性数据，属于供应保障而非架构成熟度变化，本期不单列。</li>
-  <li><strong>240kW以上机柜液冷/供电：</strong>未发现新的完整供回水温、流量、压降、母排保护、结构承载或维护数据。政策提及能耗、水、噪声和备用电源，也不能替代机柜工程参数。</li>
-  <li><strong>内存：</strong>CXMT于9月20日宣布第五代DRAM平台量产并发布24Gb LPDDR5X；这是制造与移动内存进展，尚未披露HBM、服务器DDR或AI超节点客户数据，因此不将其写成AI内存层级已经改变。</li>
-</ul>
-]]></description>
-</item>
-</channel>
+</item></channel>
 </rss>
