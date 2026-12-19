@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月20日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.72}article{overflow-wrap:anywhere}h1,h2{line-height:1.3}section{margin:2rem 0}a{color:inherit}li{margin:.45rem 0}</style></head><body><article>
+<h1>AI算力架构前沿简报｜2026年12月20日</h1>
+<p><strong>结论先行：</strong>今日两条公开证据分别把AI集群的“网络比例”和“供电边界”具体化。Lux正式投运并公开用户指南后，可以看到一套504节点、4032 GPU的生产系统如何把每GPU 288GB HBM3E、8TB/s本地带宽、153.6GB/s节点内Infinity Fabric和400G Ultra Ethernet组合起来；它不是追求超大单层Scale-Up域，而是以8卡节点、强Scale-Out和本地NVMe支撑AI+HPC混合负载。OCP会后补充资料则把800VDC从方向性叙事推进到660kW电源柜、90kW DC/DC、98.5%峰值效率、液冷电源3U降至2U及2.5MW CDU等工程量级，同时也说明54V不会立即退出机柜。</p>
+
+<section>
+<h2>1. Lux正式投运：8卡节点＋每GPU 400G网络，而不是把Scale-Up域无限放大</h2>
+<p><strong>发生/发布日期：</strong>2026年12月18日举行正式投运仪式；OLCF用户指南本轮确认可用。</p>
+<p><strong>新变化（运营实证＋官方规格）：</strong>美国橡树岭国家实验室的Lux已经正式投运。公开用户指南给出504个计算节点、4032个MI355X GPU；每节点含2颗64核EPYC 9575F、3TB DDR5、8颗MI355X及8块3.2TB NVMe。每GPU配置288GB HBM3E、峰值8TB/s HBM带宽，节点合计2.304TB HBM与64TB/s本地显存带宽。官方系统页同时给出每GPU一张400G Ultra Ethernet NIC。</p>
+<p><strong>业务→计算/数据特征：</strong>Lux同时服务传统HPC、AI训练/推理及科学数据工作流，并在Slurm与Kubernetes之间动态调整分区。科学AI需要大模型训练，也需要从Orion并行文件系统读取既有仿真数据，并把中间数据落到节点本地NVMe；因此系统不是单一“最大GPU互联域”，而是CPU内存、HBM、节点NVMe、共享Lustre和网络共同参与的数据层级。</p>
+<p><strong>触碰的边界：</strong>节点内每GPU通过单条GPU-GPU Infinity Fabric连接，官方给出的双向峰值合计为153.6GB/s；每GPU的Scale-Out端口为400Gb/s，即50GB/s。单卡节点内/节点外峰值带宽比例约3.1:1，明显低于把大量GPU置于超高带宽全互联域的路线。与此同时，每GPU 8TB/s HBM带宽又比400G网络高约160倍，意味着跨节点并行若频繁交换细粒度张量，很容易从本地内存带宽转入网络瓶颈。</p>
+<p><strong>硬件架构应对：</strong>这类架构更适合通过拓扑感知的张量/流水/数据并行，把高频通信限制在8卡节点内，把梯度、专家或检查点的较粗粒度流量送入Ultra Ethernet；每GPU独立400G NIC可减少节点内单NIC热点，但也要求交换网络提供负载均衡、拥塞控制和故障隔离。8块本地NVMe则可承担数据暂存、检查点及可能的KV/权重容量层，避免所有I/O直接冲击共享文件系统。</p>
+<p><strong>证据边界：</strong>153.6GB/s是官方链路峰值，不等于8卡任意两点均可同时获得该带宽；用户指南没有给出所有Collective的实测曲线。40 ExaFLOPS FP4、20 ExaFLOPS FP8等是峰值系统指标，也不代表具体模型的端到端利用率。</p>
+<p>原始证据：<a href="https://newsroom.amd.com/news/powered-by-amd-the-lux-supercomputer-accelerates-us-science-and-sovereign-ai/">AMD：Lux正式投运，2026-12-18</a>；<a href="https://docs.olcf.ornl.gov/systems/lux_user_guide.html">OLCF Lux User Guide</a>；<a href="https://www.olcf.ornl.gov/olcf-resources/compute-systems/lux/">OLCF Lux系统规格</a></p>
+</section>
+
+<section>
+<h2>2. OCP会后量化：800VDC先进入电源骨干，54V转换位置才是节点架构分水岭</h2>
+<p><strong>发生/发布日期：</strong>OCP Global Summit 2026于10月披露产品；Delta于2026年12月10日发布会后技术解读。本条属于过去30天会议资料补扫，不冒充过去24小时新闻。</p>
+<p><strong>新变化（厂商公开规格与目标）：</strong>Delta披露660kW 800VDC In-Row Power Rack，含480kW备电；90kW DC/DC Power Shelf把800VDC转换为50V，峰值效率最高98.5%。配套还包括5000A液冷母排、最高2.5MW液到液CDU，以及把液冷电源Shelf由3U缩至2U的规划。其Power Center部署准备度目标为2027年第二季度，属于厂商目标而非已完成规模部署。</p>
+<p><strong>业务→电力特征：</strong>GPU训练和Agent推理带来高平均功率与快速功率摆幅。800VDC在相同功率下显著降低电流和铜截面，但GPU/交换Tray仍需要较低电压；同时短时功率峰值需要机柜附近储能，较长时间的负载整形则可以上移到Power Block或设施级储能。</p>
+<p><strong>触碰的边界：</strong>如果800VDC只到机柜边缘、再集中转换为50/54V，现有Tray生态可以保留，但低压大电流路径仍存在；若DC/DC继续下沉到Sub-Rack或Tray，铜排缩短，却会把转换损耗、热量、绝缘和高压维护边界带进计算节点。30kW风冷电源示例中风扇约耗200W，约为额定输出的0.7%；液冷电源的价值因此不仅是体积，还包括把转换热直接带出白区。</p>
+<p><strong>硬件架构应对：</strong>近期更可信的过渡形态是“800VDC骨干＋机柜内50/54V转换＋局部液冷”，并配合热插拔PDB、分区故障保护和短时储能。原生800VDC机柜则需要重新定义连接器互锁、残余能量释放、爬电距离、液路隔离和FRU边界。三台热插拔泵面向零停机目标，但公开资料只说明结构与目标，尚未给出现场MTTR、泵失效率或全生命周期成本。</p>
+<p><strong>证据边界：</strong>98.5%为峰值转换效率，不是全负载曲线；3U→2U是拟议液冷设计；“零停机”是目标。公开资料仍不足以证明800VDC在生产数据中心的规模化可靠性，也没有给出与传统AC/54V方案统一口径的CAPEX、维护工时及寿命成本。</p>
+<p>原始证据：<a href="https://www.delta-americas.com/en-US/news/40307">Delta OCP会后技术解读，2026-12-10</a>；<a href="https://www.delta-americas.com/en-US/news/40272">Delta OCP产品披露，2026-10-15</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a></p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天继续重点跟踪DesignCon 2027（2月2–4日）、OIF Q1会议（2月22–26日）、OFC 2027（3月7–11日）和NVIDIA GTC 2027（3月14–18日）。本轮OCP补扫的新增价值集中在800VDC工程量级；关于128/512/1000+ Scale-Up域、NPO现场FRU/MTTR、448G量产良率和全生命周期成本，仍未发现新的、可公开引用的生产实测。云栖2026 AL144/AL64/SNPO/ALink也没有新增官方量化披露，因此不重复旧会期资料。</p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个RSS文件均可读取，RSS结构完整，最新归档链接均可访问。主日报发布前最新为2026年12月19日，共90期。</p>
+<ul>
+<li><strong>明确异常：</strong>“超节点关键技术预警”仍处于暂停状态，最后运行于12月15日；公开源停在10月27日。暂停会阻止条件检查，不能解释为“没有触发项”。</li>
+<li><strong>下一代架构专题：</strong>12月19日06:00任务已成功运行并生成800VDC专题，但结果明确记录“尚未写入GitHub，未完成发布核验”；公开RSS仍停在11月21日。这是发布闭环失败，不是Follow缓存。</li>
+<li><strong>竞品与成本周报：</strong>12月14日报告已生成但GitHub发布未完成，公开源仍停在12月7日。</li>
+<li><strong>AI Memory：</strong>12月18日任务已运行，但未完成Notion写入和RSS发布；公开源仍停在11月20日。</li>
+<li>本轮只读检查其他任务，没有修改、恢复或代替它们。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>Lux和800VDC资料共同说明，下一代AI系统的边界不是单一“卡数”指标：在计算侧，8卡高本地带宽节点可以通过每GPU独立Scale-Out扩展到数千卡，但软件必须把高频通信留在节点内；在设施侧，800VDC可以先作为高压骨干进入机柜，而真正改写节点机械、热与维护设计的是DC/DC转换和储能下沉到何处。评估超节点应同时记录GPU域、网络域、电源故障域和液冷维护域，不能把它们默认成同一边界。</p>
+</section>
+</article></body></html>
