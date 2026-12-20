@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI算力架构前沿简报｜2026年12月21日</title><style>:root{color-scheme:light dark}body{max-width:920px;margin:0 auto;padding:24px;line-height:1.72}article{overflow-wrap:anywhere}h1,h2{line-height:1.3}section{margin:2rem 0}a{color:inherit}li{margin:.45rem 0}</style></head><body><article>
+<h1>AI算力架构前沿简报｜2026年12月21日</h1>
+<p><strong>结论先行：</strong>本期两项研究指向同一架构转折：Agent系统中的KV Cache正在从“GPU私有缓存”变成需要独立扩容、跨执行器共享并具备持久性的基础设施状态。IBM的容量模型显示，按活跃计算需求配置的GPU集群只能容纳完整Agent会话状态的8%–31%，现有参考架构的单加速器存储读吞吐约比Agent工作负载可利用水平低4倍；CoKV则在8卡B200/H200节点上证明，把KV页面分散给不同GPU所有、汇聚全部PCIe链路并通过Scale-Up互联重分发，可把加载路径从单链瓶颈变成节点级带宽池。</p>
+
+<section>
+<h2>1. Agentic KV Storage：GPU数量不应再决定可保留的会话状态容量</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月17日提交。</p>
+<p><strong>新变化（论文分析与容量模型）：</strong>IBM Research提出把KV Cache、SSM检查点等推理状态作为独立于GPU计算池的一级资源。其Agent轨迹分析观察到约90%的跨轮次前缀匹配、70:1–200:1的Prefill/Decode Token比、通常50–100轮，以及20万至200万Token的单轨迹上下文。论文的核心模型结论是：若GPU规模按正在生成Token的活跃会话配置，只能覆盖全部会话状态需求的8%–31%，其余状态必须进入DRAM之外的容量层。</p>
+<p><strong>业务→数据特征：</strong>Agent在调用工具、运行代码或等待用户时不占用GPU计算，却需要保留不断增长的KV状态；会话活跃计算时间可能只有数百秒，而状态驻留可能延续数小时或数天。因此计算需求与状态容量不再同比增长，继续加GPU解决KV容量会把昂贵加速器用于被动保存冷状态。</p>
+<p><strong>触碰的边界：</strong>本地HBM适合当前Decode的热状态，主机DRAM受插槽、容量和节点边界限制；当会话跨执行器迁移或节点故障时，私有KV还会触发重复Prefill。论文估计，现有每加速器存储读吞吐参考配置约比此类工作负载可有效利用的上限低4倍，说明只增加存储容量而不扩展读取带宽、网络和目录服务仍会把恢复路径变成TTFT瓶颈。</p>
+<p><strong>硬件架构应对：</strong>推理集群需要在HBM/主存之外增加共享KV状态层：容量和带宽可以独立于GPU扩展，任意推理Worker可读取同一前缀，状态在Worker故障后仍然存在。硬件上将催生高密度NVMe/QLC存储节点、面向大对象和小KV页混合访问的DPU/NIC、端到端RDMA或其他低开销传输，以及按租户/模型/安全域隔离的元数据目录。调度器必须同时感知计算负载、KV位置、恢复带宽和状态热度。</p>
+<p><strong>工程推断：</strong>未来“推理超节点”可能分成计算域与状态域：Scale-Up互联负责活跃批次的低时延重分发，Scale-Out或独立存储网络负责持久KV的容量扩展。状态域的故障半径、QoS和数据安全会成为与GPU HBD同等重要的设计指标。</p>
+<p><strong>证据边界：</strong>8%–31%和4倍来自第一阶容量/带宽模型及公开轨迹假设，不是生产云端到端部署结果；不同模型的MLA/GQA/混合状态大小、KV量化、缓存命中率和会话活跃比例会显著改变需求。</p>
+<p>原始证据：<a href="https://arxiv.org/pdf/2612.29155">Building Agentic Inference Platforms: The Case for Storage（arXiv:2612.29155v1，2026-12-17）</a></p>
+</section>
+
+<section>
+<h2>2. CoKV：用页面所有权把8条PCIe链路和Scale-Up互联变成共享KV加载通道</h2>
+<p><strong>发生/发布日期：</strong>论文v1于2026年12月15日提交，本期在7天窗口内回补。</p>
+<p><strong>新变化（实机研究）：</strong>CoKV在SGLang中把每个数据并行Rank的私有KV Cache改成协同管理：所有Rank维护一致的前缀目录，每个KV页面只指定一个Owner，Owner跨GPU、CPU和存储层保存页面；执行请求的GPU按层从各Owner汇聚页面。研究在8颗B200和H200、GLM‑5.3、8路Data-Parallel Attention与Expert Parallel环境中重放真实编码Agent轨迹。</p>
+<p><strong>业务→数据特征：</strong>多Agent会把共同代码库和主会话上下文复制给多个子Agent。论文轨迹中，子Agent占请求的42.5%，启动时共享上下文中位数为92.5%、约3.08万Token。私有缓存不仅重复保存相同前缀；调度器若把新一轮请求迁到空闲GPU，还会因跨Rank Cache Miss重新从主存加载，使“缓存亲和”和“计算负载均衡”互相冲突。</p>
+<p><strong>触碰的边界：</strong>研究观察到21%–34%的请求中，前缀加载时间长于实际Prefill计算；最忙Rank的加载量可达到平均值5.4倍，而数据并行Rank又需要锁步推进，单个PCIe链路上的慢Rank会拖住整组GPU。</p>
+<p><strong>硬件/系统架构应对：</strong>CoKV把KV页均匀分散给所有Owner，使一次恢复同时使用多条PCIe链路，再通过NVLink等Scale-Up互联送往执行GPU。每层只使用两个交替缓冲区，临时显存为完整KV的2/L，其中L为层数；调度器因此可以按Attention计算负载选GPU，而不必粘住原缓存Rank。对超节点设计，这意味着Scale-Up网络不仅传Collective，也可能承担持续的KV页横向重分发，PCIe Root、GPU Direct路径和主存带宽需要按聚合负载评估。</p>
+<p><strong>量化结果：</strong>相对SGLang HiCache及模拟LMCache，CoKV最高提高37% Prefill吞吐、把p95 TTFT降低至原来的1/5；汇聚8条PCIe链路后，KV恢复、写回和交换带宽提高4.72–6.72倍。AgentX负载下，物理KV占用减少22.3%–33.7%，Host-to-Device PCIe流量减少92.2%。这些均为作者实验配置结果。</p>
+<p><strong>证据边界：</strong>实证集中于单个8卡B200/H200节点和GLM‑5.3；跨机架时，Scale-Up互联将被Scale-Out网络替代，目录一致性、网络拥塞、页面Owner故障恢复和安全隔离成本可能显著上升，不能直接外推到512/1000+卡单一KV域。</p>
+<p>原始证据：<a href="https://arxiv.org/abs/2612.23532">CoKV: Accelerating Multi-Agent Serving with KV Page Ownership（arXiv:2612.23532v1，2026-12-15）</a></p>
+</section>
+
+<section>
+<h2>会议雷达</h2>
+<p>未来90天重点仍为DesignCon 2027、OIF Q1、OFC 2027和NVIDIA GTC 2027。本轮未发现足以改变已有基线的新议程。OCP 2026会后补扫继续覆盖NPO FRU/MTTR、224G/448G、800VDC安全与1MW+机柜，但未取得新的生产级NPO维修时间、量产良率或全生命周期成本。云栖2026 AL144/AL64/SNPO/ALink也没有新的官方量化披露。</p>
+<p>官方资料入口：<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content</a></p>
+</section>
+
+<section>
+<h2>系统健康自检与告警</h2>
+<p>五个RSS文件均可读取，RSS结构完整，最新归档链接均可访问。主日报发布前最新为2026年12月20日，共90期。</p>
+<ul>
+<li><strong>已恢复：</strong>竞品与成本周报于今日04:00运行并成功写入GitHub，公开RSS和归档已更新至2026年12月21日；此前12月14日的发布闭环故障已不再持续。</li>
+<li><strong>明确异常：</strong>“超节点关键技术预警”仍处于暂停状态，最后运行于12月15日，公开源停在10月27日。暂停会阻止条件检查，不能解释为近期无触发项。</li>
+<li><strong>下一代架构专题：</strong>12月19日任务已生成800VDC专题，但明确未写入GitHub；公开RSS仍停在11月21日，属于发布失败而非缓存延迟。</li>
+<li><strong>AI Memory：</strong>12月18日任务已运行，但未完成知识库写入和RSS发布；公开源停在11月20日。</li>
+<li>本轮只读检查其他任务，没有修改、恢复或代替它们。</li>
+</ul>
+</section>
+
+<section>
+<h2>今日架构判断</h2>
+<p>Agent推理正在把“内存容量规划”改写成“分布式状态系统规划”。短期可在8卡Scale-Up域内通过KV页面所有权汇聚PCIe和GPU互联带宽；更大规模则需要独立共享状态层，把冷KV从GPU资产中剥离。下一代推理机柜应新增四类基线指标：每GPU可汇聚的Host-to-Device带宽、Scale-Up域内KV重分发带宽、共享状态层每GPU读带宽，以及Owner/目录/存储故障后的恢复时间与爆炸半径。</p>
+</section>
+</article></body></html>
