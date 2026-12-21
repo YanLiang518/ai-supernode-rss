@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI算力架构前沿简报｜2026年12月22日</title>
+<style>
+:root{color-scheme:light dark}
+body{max-width:920px;margin:0 auto;padding:24px;line-height:1.72}
+article{overflow-wrap:anywhere}
+h1,h2{line-height:1.3}
+section{margin:2rem 0}
+a{color:inherit}
+li{margin:.45rem 0}
+</style>
+</head>
+<body>
+<article>
+<h1>AI算力架构前沿简报｜2026年12月22日</h1>
+<p><strong>今日判断：</strong>过去24小时没有发现足以单独改写系统架构的全新产品发布。本期按“不凑数”原则回溯7天，并补入一项OCP会后正式资料更新。两条证据指向同一结论：长上下文与Agent推理的内存问题，已从“容量够不够”转向“容量池能否以合适粒度、足够带宽和可预测时延喂给加速器”。</p>
+
+<section>
+<h2>1. Marvell把CXL内存扩展推进到四主机、PCIe 6.0与6–9TB池：容量池开始承担压缩和多主机共享</h2>
+<p><strong>新变化（公开实证）：</strong>Marvell在OCP Global Summit 2026后补充/替换的Structera X 3406/3506资料中，给出CXL 3.2内存扩展控制器的更完整参数：6个DDR4/DDR5通道，最高可挂18条DDR4 RDIMM形成9TB，或12条DDR5 RDIMM形成6TB；支持四主机连接，主机侧最高为PCIe 6.0 x16、256GB/s。芯片还集成250GB/s LZ4压缩/解压引擎，厂商称可按负载获得2–3倍有效内存容量。样片目标是2027年第一季度，因此这些是已公开设计规格与厂商出样目标，不等于量产部署。</p>
+<p><strong>业务变化 → 计算/数据特征：</strong>长上下文推理、向量检索、CPU侧缓存与模型状态都在扩大“低于HBM、但高于本地DRAM”的容量层。四主机共享说明内存不再只是单机插条，而可能成为机架内多个计算节点共同使用的池；压缩则把容量和带宽优化前移到CXL控制器。</p>
+<p><strong>技术边界：</strong>单纯增加TB级容量并不能解决首Token时延。主机链路、压缩吞吐、访问局部性和跨主机隔离会共同决定可用性能。Marvell声称在LLM服务中，相比上一代可在相同上下文下把TTFT缩短40%–50%，或在相同时延下把上下文扩大2倍；这是厂商目标数据，尚缺独立、可复现实测。</p>
+<p><strong>可能催生的硬件架构（分析推断）：</strong>服务器可能形成“HBM热层＋本地DRAM温层＋CXL共享容量层”，并把压缩、加密、RAS和租户隔离固化到内存侧控制器。四主机域也会推动机架内存sidecar、可热维护FRU和按带宽而非只按容量调度的资源管理；但故障域、尾时延及跨主机一致性仍需工程验证。</p>
+<p><strong>原始来源：</strong><a href="https://investor.marvell.com/_assets/_66a7e50d71ac3b2b30ddb5dd8cbb4a38/marvell/news/2026-10-12_ADDING_and_REPLACING_Marvell_Unveils_Second_1037.pdf">Marvell官方“ADDING and REPLACING”资料</a>（原始公告日期：2026-10-12；会后补充版本于本轮检索到）。</p>
+</section>
+
+<section>
+<h2>2. Coda证明KV Offload的核心矛盾是“草稿小页”与“DMA大段”冲突，而不只是Host内存容量</h2>
+<p><strong>新变化（论文实证）：</strong>论文Coda给出一套无损KV Cache卸载设计，并在PCIe连接的H100 NVL和NVLink-C2C连接的GH200上实现于vLLM。论文报告，当上下文从4K增至128K时，所测模型的有效batch下降10.4–17.7倍、token吞吐下降7.0–16.4倍。Coda用自推测解码、日志结构KV布局、带宽感知调度和逐层预取，把H100 NVL吞吐提升1.30–2.79倍、GH200提升2.16–3.44倍；相比作者选取的先进无损卸载基线再高23%–48%。这是研究原型在指定模型和负载下的结果，不应外推为所有生产服务的保证。</p>
+<p><strong>业务变化 → 计算/数据特征：</strong>Agent和长上下文会话既要求保留完整KV以避免质量损失，又需要高并发。草稿阶段希望使用小而稀疏的KV页以保持推测准确率，验证阶段却需要大而连续的传输来提高PCIe/C2C效率，导致“算法最优粒度”和“互连最优粒度”相反。</p>
+<p><strong>技术边界：</strong>瓶颈不只是Host DRAM容量，而是Host–GPU链路的突发带宽、DMA合并粒度、预取缓冲和调度抖动。论文给出的逐层流水可把一个示例预取缓冲从6.4GiB降到820MiB，说明软件布局能直接改变显存占用和链路利用率。</p>
+<p><strong>可能催生的硬件架构（分析推断）：</strong>未来推理节点需要可编程的KV搬运引擎、分层页尺寸、对压缩/稀疏段友好的DMA，以及让调度器感知PCIe、NVLink-C2C和CXL实时带宽。与上一条结合看，CXL容量池只有与GPU侧搬运流水和请求调度协同，才能真正转化为长上下文吞吐，而非成为更大的慢速仓库。</p>
+<p><strong>原始来源：</strong><a href="https://arxiv.org/pdf/2612.22688">Coda论文PDF</a>（arXiv v1：2026-12-14）。</p>
+</section>
+
+<section>
+<h2>会议雷达与OCP补扫</h2>
+<ul>
+<li><strong>OCP会后：</strong>本期采用了Marvell补充版Structera X资料中的量化参数。对用户特别关注的128/512/1000+ Scale-Up域、NPO量产FRU/MTTR/全生命周期成本、448G良率与现场维修，目前未发现新的官方量化披露；不把展会口号当作已证实规格。</li>
+<li><strong>未来90天：</strong>OCP“Open Systems for AI”电力分配虚拟研讨会Part 2已列为2027年1月、具体日期待定，议题包括机架/电源接口、保护与安全、架构；继续追踪其是否给出800VDC、机柜功率和可维护性的可核验边界。原始页面：<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP官方活动页</a>。</li>
+<li><strong>云栖2026延续跟踪：</strong>本轮未发现阿里AL144、AL64、SNPO或ALink新的官方参数披露，因此不把9月会期内容重新包装成今日新闻。</li>
+</ul>
+</section>
+
+<section>
+<h2>每日健康自检</h2>
+<ul>
+<li><strong>feed.xml：</strong>写前可达、XML可解析，最近一期为2026-12-21；本期发布后将再次验证。</li>
+<li><strong>competitor-cost-feed.xml：</strong>可达、XML有效，最近一期2026-12-21，处于正常更新窗口。</li>
+<li><strong>tech-alert-feed.xml：</strong>可达、XML有效，最近一期2026-10-27；对应任务当前为暂停状态，属于“任务未运行”，不能解释为条件无变化。</li>
+<li><strong>next-gen-architecture-feed.xml：</strong>可达、XML有效，最近一期2026-11-21；最近一次任务曾生成报告但明确未写入GitHub，属于“运行但未发布”的疑点。</li>
+<li><strong>ai-memory-feed.xml：</strong>可达、XML有效，最近一期2026-11-20；最近运行未完成RSS发布，已超过月度周期加36小时，属于发布链路疑点。</li>
+<li>上述五个订阅文件的最近文章档案链接均可访问。健康检查为只读，未修改其他任务或订阅。</li>
+</ul>
+</section>
+
+<p><strong>一句话结论：</strong>长上下文基础设施的下一竞争点不是单独堆HBM或DRAM，而是把TB级共享容量、压缩、Host–GPU搬运粒度和推理调度做成一条端到端数据通路。</p>
+</article>
+</body>
+</html>
