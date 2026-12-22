@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI算力架构前沿简报｜2026年12月23日</title>
+</head>
+<body>
+<article>
+<h1>AI算力架构前沿简报｜2026年12月23日</h1>
+<p><strong>观察窗口：</strong>过去24小时为主，必要处回溯至12月18日。<strong>今日判断：</strong>最值得关注的变化不是新加速器发布，而是KV恢复和跨Agent迁移开始要求联合调度CPU、DMA、GPU与网络。推理系统的瓶颈正从“有没有缓存”转向“缓存以什么粒度、通过哪条路径、何时恢复”。</p>
+
+<section>
+<h2>1. Perry：KV恢复需要独立的数据搬运引擎，而非简单与推理重叠</h2>
+<p><strong>发布日期：</strong>2026年12月18日（arXiv 2612.29939）。</p>
+<p><strong>业务变化 → 计算/数据特征：</strong>长上下文服务把大量KV放在CPU内存，命中后需要恢复到GPU。传统做法把KV拷贝与模型推理重叠，但大量细粒度copy提交会消耗CPU，DMA队列发生队头阻塞，GPU SM又会因恢复任务与推理争用而降低有效计算。论文指出，部分现有方案的平均TTFT可达到理想恢复情形的24倍。</p>
+<p><strong>技术方案与实证：</strong>Perry协同CPU、DMA和SM的数据搬运：把细粒度copy聚合为大DMA传输，再在GPU内部轻量scatter；同时将影响首Token的模型输入传输与批量KV恢复隔离。论文在其测试环境中报告，相比所测先进方案，平均TTFT降低15%–96%，端到端平均时延降低5%–92%，并达到可用PCIe带宽的95%。这些是论文实验结果，不是生产集群SLA。</p>
+<p><strong>技术边界：</strong>收益取决于KV页分布、DMA队列、PCIe代际与链路竞争、SM占用和请求混部。不能把95% PCIe带宽利用率理解为端到端TTFT必然最优；也不能将论文区间直接外推到所有GPU平台。</p>
+<p><strong>硬件架构应对（推断）：</strong>推理节点应把KV恢复视作独立数据平面能力，提供CPU侧批量描述符、DMA队列隔离、GPU侧scatter/搬运引擎和可观测的链路占用；设计时同时核算PCIe、NVLink-C2C、主存带宽及GPU SM资源，而不是只增加Host内存容量。</p>
+<p><strong>原始证据：</strong><a href="https://arxiv.org/abs/2612.29939">Reducing KV Cache Restoration Stalls in LLM Serving（2026-12-18）</a></p>
+</section>
+
+<section>
+<h2>2. 多Agent模型交接：KV迁移开始联合优化发送端计算、网络和接收端计算</h2>
+<p><strong>发布日期：</strong>2026年12月21日（arXiv 2612.34363）。</p>
+<p><strong>业务变化 → 计算/数据特征：</strong>多Agent工作流会把长上下文从一个专用模型交给另一个模型。若接收端重新Prefill，重复计算会拉高TTFT；若只迁移原始KV，网络带宽、模型层结构差异和投影代价又可能成为瓶颈。</p>
+<p><strong>技术方案与实证：</strong>论文提出CROSS调度，在每层选择直接复用KV、发送端投影、接收端投影或接收端重算，并把发送端计算、网络传输和接收端计算协同排程。原型基于vLLM，在两节点、16张A100 80GB集群上测试9组模型对（0.5B至70B）和10–400Gbps链路。100Gbps条件下，相对论文对比方法，TTFT最高降低80.7%；21组评测中绝对任务分数损失不超过2.1%，投影权重最多占GPU显存0.04%。</p>
+<p><strong>技术边界：</strong>这是两节点原型结果，依赖模型对、投影可用性、链路带宽和任务质量门限；尚不能证明在大规模多租户集群或异构模型任意组合中同样有效。80.7%是最高值，不是平均值。</p>
+<p><strong>硬件架构应对（推断）：</strong>多Agent推理平台应把KV迁移与模型路由联合设计：为跨节点KV传输预留RDMA/NIC队列，允许发送端和接收端参与轻量投影，并根据实测链路与计算成本选择“传KV还是重算”。Scale-Up域内可优先做低时延迁移，跨域则需要明确带宽、拥塞和故障恢复边界。</p>
+<p><strong>原始证据：</strong><a href="https://arxiv.org/abs/2612.34363">Co-Optimizing Compute and Network for Fast KV Cache Migration Across LLM Agents（2026-12-21）</a></p>
+</section>
+
+<section>
+<h2>会议雷达：OCP 2026会后资料出现值得逐项核验的低曝光演讲</h2>
+<p>OCP官方录播/幻灯片目录已列出多项直接关联Scale-Up与可维护性的演讲：224G AEC遥测；NPO/CPO与Scale-Up Fabric；短距光Scale-Up；光链路flap与GPU/系统韧性；Rack-ready ELSFP；OpenCPX集成光源；以及NPO标准化。目录同时列出800VDC、液冷与448G互连演讲。这些条目证明相关演讲及资料入口存在，但仅凭题目不能推断其技术参数、量产状态或MTTR。</p>
+<p><strong>本轮结论：</strong>暂未取得能公开核验的128/512/1000+ GPU域负载边界、NPO现场FRU/MTTR、量产良率或全生命周期成本新数字。后续应优先逐份检查视频与PPT中的链路数、故障域、换件步骤、恢复时间、光源位置及维护人员/工具要求。</p>
+<p><strong>原始证据：</strong><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 Recorded Content（官方录播与幻灯片目录）</a></p>
+</section>
+
+<section>
+<h2>会议日历</h2>
+<ul>
+<li><a href="https://www.designcon.com/">DesignCon 2027</a>：2027年2月2–4日，Santa Clara；官网列出100余场会议、15个专题轨道，重点跟踪高速链路、SI/PI与224G/448G相关议程。</li>
+<li><a href="https://www.ofcconference.org/program/">OFC 2027</a>：技术会议2027年3月7–11日，展览3月9–11日。官网日程显示12月14–18日为作者通知期；应继续跟踪最终技术议程、Demo Zone及会后论文/录播。</li>
+<li><a href="https://www.nvidia.com/gtc/faq/">NVIDIA GTC 2027</a>：官方FAQ当前列出2027年3月15–18日，3月14日为线下工作坊日；以该FAQ为当前日期口径。</li>
+</ul>
+</section>
+
+<section>
+<h2>系统健康自检</h2>
+<ul>
+<li>五个既有RSS文件均可通过GitHub读取；结构检查显示RSS 2.0头部存在，主RSS包含90条item并设置ttl=15。最近归档文件可读取。此处为GitHub内容可达性及结构检查，未取得独立XML解析器的完整验证结果。</li>
+<li>主日报任务当前为启用状态；最近一次12月22日运行仍记录为in_progress，当前未完成记录，不能将其解释为任务失败或成功。本轮手动执行并发布今日条目。</li>
+<li>技术预警任务处于暂停状态，最新公开条目为2026-10-27；这是任务未运行，不是“无变化所以未发”。</li>
+<li>竞品与成本周报最新公开条目为2026-12-21；下一代架构专题最新公开条目为2026-11-21；AI Memory最新公开条目为2026-11-20。后两项已明显超过常规发布周期，且历史运行记录曾出现生成后未完成GitHub发布的情况；本轮未修改这些任务。</li>
+</ul>
+</section>
+</article>
+</body>
+</html>
