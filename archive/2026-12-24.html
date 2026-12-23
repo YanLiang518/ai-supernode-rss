@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月24日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN">
+<h1>AI算力架构前沿简报｜2026年12月24日</h1>
+<p><strong>本期判断：</strong>推理服务器要分别为两类流量设计：长会话在 Decode 时产生细粒度、受尾延迟约束的 KV 读取；多模型共享机架时，流量更多来自权重预置和活跃会话迁移。两者不能只用一个峰值带宽指标验收。本期两项研究回溯至12月20–22日，另附一条10月 OCP 会后的量化证据。</p>
+<section><h2>1. DemandKV：完整历史放主存，GPU只按需读取稀疏页</h2>
+<p><strong>业务与负载：</strong>长会话会反复访问旧 Token，永久淘汰 KV 容易丢掉后续需要的内容；整段回载又会挤占 PCIe 和 HBM。DemandKV 将完整 BF16 KV 放在 NUMA 本地锁页 DRAM，HBM 每 Token、每 KV head 保留 68 B 路由索引并维护热页；GPU 直接读取未命中的主存页，同时计算命中部分。</p>
+<p><strong>实证与边界：</strong>在 H200、27B–109B 三类模型及作者测试负载上，热缓存覆盖 83%–97% 的页读取；4 卡同时时延达标的请求容量最高为纯 HBM 基线的 1.81 倍，达标吞吐为 SGLang-HiCache 的 1.23–3.39 倍。五个基准的宏平均准确率与 Full-KV 相当，不意味着逐 Token 等价；收益取决于跨步局部性，冷读仍可能抬高尾延迟。与此前 Coda 的稀疏草稿、完整验证不同，这里是直接对正式 Decode 做稀疏读取。</p>
+<p><strong>架构推断：</strong>优先验证 GPU 到本地 DRAM 的小页并发读取、NUMA 亲和性，以及不同冷页比例下的 P99 每 Token 时延；不要仅用连续复制带宽推算 CXL 或跨机 KV 层性能。<a href="https://arxiv.org/html/2612.35756v1">原论文</a>（2026-12-21 UTC；北京时间12-22）。</p></section>
+<section><h2>2. RackRelay：多模型机架的瓶颈是模型切换，不只是模型装不下</h2>
+<p><strong>业务与负载：</strong>多租户推理中模型热度会变化，按峰值固定分卡易空转，临时重建引擎又太慢。RackRelay 将权重与运行状态分离，维护预热备用引擎；休眠时把未完成请求的 KV 保留在 LPDDR，迁移时把解码请求交给另一 GPU 上的同模型备用引擎。</p>
+<p><strong>实证与边界：</strong>论文报告创建引擎需 21.6–28.1 秒，同一超级芯片内、隔离条件下的在线迁移提交为 7.5–68.2 毫秒。8 卡、双托盘、每引擎单卡的旋转负载中，32 模型联合 SLO 达标率为 96.16%，对照 Prism 为 87.77%；目录扩大至 64 模型时为 70.98% 对 67.48%。毫秒级数字不是跨托盘恢复承诺，8 卡结果也不能外推到大域或张量并行模型。</p>
+<p><strong>架构推断：</strong>评估机架 Scale-Up 收益时，单列同芯片、托盘内、跨托盘的状态迁移预算，并计入预热副本占用和迁移时前台流量受扰程度。<a href="https://arxiv.org/html/2612.32713v1">原论文</a>（2026-12-20）。</p></section>
+<section><h2>3. OCP会后补扫：448G铜已有1米通道表征，尚非量产链路</h2>
+<p><strong>演示实证：</strong>Samtec 与 Keysight 在 2026-10-12 至 15 日 OCP 大会展示 1 米、32 AWG、92 Ω 双轴铜缆及压接连接器通道；VNA 测得约 36 dB@112 GHz（PAM4 对应评估点）和 26 dB@86 GHz（PAM6 对应评估点）。TE 另展示以 448 Gb/s/lane PAM6 为目标的 1 米 CPC＋线缆背板，并做现场 VNA 表征。<a href="https://www.keysight.com/es/en/assets/6126-2054/demos/Advancing-448G-Electrical-Connectivity-with-Co-Packaged-Copper-Samtec-and-Keysight.html">Keysight/Samtec 演示</a>；<a href="https://www.te.com/en/industries/data-centers-ai/applications/448g.html">TE 原始资料</a>。</p>
+<p><strong>技术边界与架构推断：</strong>不同频点的 10 dB 差不能直接折算成 PAM6 的系统裕量，更不等于误码率达标。短距 CPC 可保留为托盘内候选；与 NPO 比选时应补齐满通道串扰、热态误码、均衡/FEC 功耗及更换操作。<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 录播与讲义索引</a>也列有阿里、Meta、Oracle、微软 NPO 专场及 800VDC/1MW 电源议题；本轮未核实 128/512/1000+ 卡同口径负载及拓扑实测、NPO 量产良率/FRU/MTTR/生命周期成本，或 800VDC 高功率机柜的现场维护数据。未发现 AL144、AL64、SNPO、ALink 新的官方参数。</p></section>
+<section><h2>会议雷达</h2>
+<p><a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon 2027（2月2–4日）OIF 技术议程</a>已列 448G 电信号和 224G CEI 更新：重点追问不同距离类别的通道损耗、误码和互操作验收。OIF 技术委员会 2月22–25日；<a href="https://www.ofcconference.org/">OFC 技术会议 3月7–11日、展览 9–11日</a>；<a href="https://www.nvidia.com/gtc/faq/">GTC 3月15–18日</a>。<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 电力分配 Part 2</a>正文仍为预计1月、日期待定，未将页面旧日期当作确认。会前跟踪议程，会后回查讲义、互操作演示和标准版本。</p></section>
+<section><h2>系统健康自检</h2>
+<p>五路 RSS 在 GitHub 均可读、XML 解析通过，最新条目的归档均可读取。主日报写前最新 12-23，竞品周报最新 12-21，均未超期。技术预警最新 10-27，任务已暂停，不能归为“条件未触发”。下一代架构专题最新 11-21，12-19 有运行且结果明确未写入 GitHub；AI Memory 最新 11-20，12-18 有运行但未见发布完成证据。两路周报均已超过周周期加 36 小时；未验证 Follow 客户端缓存，未变更任何其他任务。</p></section>
+</article>
+</body></html>
