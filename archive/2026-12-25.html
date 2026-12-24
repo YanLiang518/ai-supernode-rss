@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月25日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2026年12月25日</h1>
+<p><strong>本期判断：</strong>GPU 资源分得平均，不代表请求完成得快。MoE 推理要按 Dispatch、专家计算和 Combine 的实际耗时放置专家；小模型 Agent 则要按请求长度分配 GPU 分区，并把分区重配的停用时间纳入设计。本期两项研究为近七天回溯，非过去24小时产品发布。</p>
+<section><h2>1. MoE 专家放置：Token 均衡不等于端到端时延最优</h2>
+<p>专家并行服务中，路由随 Token、请求和语义变化。每个 rank 的 Token 数只能描述部分计算负载，无法描述 Dispatch/Combine 的流量矩阵，也不能反映互联和专家计算的相互制约。论文用分阶段时延评估器替代单一 Token 均衡指标，并在线跟踪负载变化。</p>
+<p><strong>论文实证：</strong>相对按 Token 均衡放置的基线，作者在 8×A100 SXM、8×RTX 3090 和晶圆级芯片上分别报告端到端时延下降 18.0%、43.4% 和 22.2%。这是各自测试配置的结果，不是跨平台直接对比，更不证明某种大域拓扑更快。</p>
+<p><strong>架构推断：</strong>128、512、1000+ 卡方案比选应重放相同的专家路由轨迹，单测跨域流量比例、Dispatch/Combine P99、最慢 rank 及专家重放置开销，而不是以卡数或平均链路利用率决定交换层级。<a href="https://arxiv.org/abs/2612.37069">原论文</a>（2026-12-22）。</p></section>
+<section><h2>2. SAGER：Agent 的 GPU 分区可以调，但不要按请求重配</h2>
+<p>小模型 Agent 会在短规划调用和长上下文调用间切换；静态 MIG 配额可能让一种规格排长队、另一种闲置。SAGER 在 Kubernetes 上把按输入长度的请求路由与较慢的 MIG 池调整分开运行。</p>
+<p><strong>论文实证：</strong>主要实验为单机 8×B200；相对粗粒度静态池，所测典型组合的调用响应 P99 改善 1.7–6.9 倍，长请求占主导且静态配额失配时最高为 44.9 倍，不能理解为模型算力提升。单独的 H100 开销试验中，MIG 重配约 10.14 秒，加上服务重初始化约 51 秒，合计约 61 秒。</p>
+<p><strong>架构推断：</strong>分区控制应设计成两个时间尺度：快路径做跨实例路由，慢路径用空闲卡或预热容量吸收重配成本。验收应同时记录 P99、重配的不可用 GPU 秒数、状态恢复时间；单机小模型原型不证明跨机架或大模型的适用性。<a href="https://arxiv.org/html/2612.36498v1">原论文</a>（2026-12-22）。</p></section>
+<section><h2>OCP 会后补扫与会议雷达</h2>
+<p>对照 2026-10-12 至 15 日展会厂商原文，<a href="https://www.rittal.com/us-en_US/News/Rittal-OCP-2026">Rittal</a>把 800 V 配电、侧车和 CDU 配成系统，公开称 CDU 冷却能力超过 1 MW、采用可在运行中更换的模块；这并不是 1 MW IT 柜、800 V 侧车可带电维修或现场 MTTR 的证明。<a href="https://www.liteon.com/en/news/press-center/content/liteon-ocp-2026">LITEON</a>公开的 95 kW DC/DC、280 kW 柜内 CDU 和最高 2.6 MW 企业级 CDU 属于不同层级或设备，不应相加或据此推断单柜负载。下一步应核对单模块退出后的降额曲线、隔离范围和恢复时间。对照<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 录播与讲义索引</a>，本轮无新增可核实的 128/512/1000+ 同负载实测、NPO 量产良率与 FRU/MTTR/生命周期成本、或 224G/448G 量产链路证据；未发现云栖 AL144、AL64、SNPO 或 ALink 新的官方参数。</p>
+<p>未来窗口继续跟踪<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 电力分配 Part 2</a>（正文预计 1 月，日期待定）、<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>（2月2–4日）、<a href="https://www.ofcconference.org/">OFC</a>（技术会 3月7–11日）和<a href="https://www.nvidia.com/gtc/faq/">GTC</a>（3月15–18日）。重点跟踪可改变电通道预算、光学 FRU 或直流故障隔离取舍的议程、演示及会后资料；未核实实质议程变更。</p></section>
+<section><h2>系统健康自检</h2><p>五路 RSS 在 GitHub 均可读取，XML 解析通过，最新归档可读。主日报写前末期 12-24，竞品周报 12-21，未超期；技术预警最新 10-27，任务已暂停，不能归因为条件未触发。架构专题最新 11-21，12-19 有运行且结果明确未写入 GitHub；AI Memory 最新 11-20，12-18 有运行但未见发布完成证据。两路均超过周周期加 36 小时。未核验 Follow 缓存，未改动其他任务。</p></section></article>
+</body></html>
