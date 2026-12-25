@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月26日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2026年12月26日</h1>
+<p><strong>本期判断：</strong>不要把所有中间状态都当成 KV 或统一搬入远端存储。视频帧可以保留可复用的视觉 Token；投机解码训练的隐藏状态可以流式消费；长上下文热 KV 可以尝试直接以低比特码参与计算。以下三项为 12 月 24 日提交的研究回溯，非产品发布。</p>
+<section><h2>1. TokenBox：视频帧复用，不必等到完整 KV 命中</h2>
+<p>视频 Agent 反复读取同一批帧，但问题和模型可能变化，完整 KV 的复用面较窄、容量也更大。TokenBox 联合管理较小的视觉 Token 与完整 KV，并逐请求选择取回 KV 或从视觉 Token 重算。<strong>实验：</strong>在集成 vLLM 的四种视频工作负载中，论文报告平均首 Token 时延最多下降 45.6%、达标吞吐最高 1.9 倍；同命中率的存储需求最低约为对照的七分之一。不同指标的最优点不保证同时出现，也不意味着任意模型可直接共享视觉状态。</p>
+<p><strong>架构推断：</strong>多模态缓存应按帧身份及编码兼容性分层，用读回时间与重算时间交叉点决定保留对象，验收同时测跨轮复用、缓存占用和 P99 首 Token 时延。<a href="https://arxiv.org/abs/2612.40534">原论文</a>（2026-12-24）。</p></section>
+<section><h2>2. TorchSpec：草稿模型训练把中间状态从落盘改为流式交接</h2>
+<p>投机解码草稿训练需要目标大模型逐 Token 输出隐藏状态；离线预生成可写出数十 TB，和训练同置又会争抢每卡显存。TorchSpec 拆分目标推理池与草稿训练池，从有界缓冲流式交接，并保留适合多轮重放的离线模式。<strong>实验：</strong>作者称已用于 Kimi-K3 草稿模型，最长 64K 上下文可不把隐藏状态写入持久存储；一次 DSpark 运行约处理 21.8 亿输入 Token、耗费 1,100 GPU 小时。DFlash2 相对非投机解码的吞吐比从并发 1 的 2.1 倍降至并发 32 的 1.16 倍，这是草稿模型的推理结果，不是训练加速比。</p>
+<p><strong>架构推断：</strong>硬件配比应围绕生产端与消费端速率、跨池网络带宽和缓冲背压验收；仅在重放收益足以覆盖写入和读回时保留落盘。<a href="https://arxiv.org/abs/2612.40677">原论文</a>（2026-12-24）。</p></section>
+<section><h2>3. The 2KB Token：低比特 KV 要直接算，不能只省存储</h2>
+<p>作者以跨层共享 INT4 表示替换逐层 BF16 KV，并用融合 Triton 核直接计算注意力，而非逐层恢复 BF16。<strong>实验：</strong>论文在 Qwen3-4B 和 Llama-3.1-8B-Instruct 报告 KV 容量压缩 64–72 倍，单卡 24 GB L4 最多支持 64 路 32K 序列，峰值吞吐提高 2.0–5.25 倍；八项 LongBench 聚合成绩为 BF16 的 98.8%–99.3%。这是需离线训练轻量编解码器的预印本结果；压缩容量倍数不等于总显存、逐层访存或吞吐倍数，也不等于无损。</p>
+<p><strong>架构推断：</strong>评估低比特 KV 时，应考核直接低比特注意力内核、访存事务、质量回退率和不同 batch 的实际吞吐，再决定是否扩展外置缓存。<a href="https://arxiv.org/abs/2612.40502">原论文</a>（2026-12-24）。</p></section>
+<section><h2>会议雷达与 OCP 补扫</h2>
+<p><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 录播与讲义</a>（10月12–15日）交叉核对<a href="https://ayarlabs.com/news/ayar-labs-wins-demo-of-the-year-award-at-2026-tsmc-north-america-technology-symposium">Ayar Labs 原文</a>：OCP 整合演示确认 ASIC、光引擎、外置光源与实时健康遥测；同页所写每加速器超过 100 Tb/s 属于另一项 TSMC 会场演示，不用于给 OCP 样机定规格。遥测也不证明 NPO 的 FRU、更换时间或量产 TCO。未核得新增的 128/512/1000+ 同口径 Scale-Up 实测、224G/448G 量产良率、800VDC 单柜现场维护数据，或 AL144、AL64、SNPO、ALink 新的官方参数。</p>
+<p>会前关注<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 配电第二场</a>（预计1月，待定）、<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>（2月2–4日，含 224G/448G）、<a href="https://www.ofcconference.org/">OFC 技术会</a>（3月7–11日）及<a href="https://www.nvidia.com/gtc/faq/">GTC</a>（3月15–18日）。本轮未确认足以改变设计选择的议程变更；会中重点核对测试条件，会后追踪讲义和规范修订。</p></section>
+<section><h2>健康自检</h2><p>五路 RSS 均可读取、XML 通过解析，最新归档均可读。日报写前至 12-25、竞品周报至 12-21，未超期；预警任务暂停，不能归为条件未触发。架构专题公开条目仍停在 11-21，12-19 运行结果明确未写入 GitHub；AI Memory 仍停在 11-20，12-25 已运行且明确未发布 RSS。两路按公开条目计超过周周期加 36 小时。未验证 Follow 客户端缓存，未改动其他任务。</p></section>
+</article>
+</body></html>
