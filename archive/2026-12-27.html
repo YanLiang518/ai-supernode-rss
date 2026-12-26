@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月27日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2026年12月27日</h1>
+<p>本期收录两项会改变架构取舍的证据：长上下文训练应按前向与反向各自的关键路径切分；短距 224G 主动铜应按具体可选料号核算覆盖，不能按产品族宣传的最长距离划定铜光分界。近24小时未找到可核实且值得单列的新品，第一项是近7天研究回溯，第二项是 OCP 会后补扫。</p>
+<section><h2>1. PanPipe：长上下文流水线不能用一张成本表切前向和反向</h2>
+<p>百万 Token 训练把序列分块以降低单卡压力；稀疏、线性和混合注意力使各层、各段的计算成本不同，前向和反向峰值也可能落在不同序列块。按总开销切成等长或看似均衡的块，仍可能让 1F1B 流水线被最慢时隙拖住。PanPipe 用按阶段与前反向校准的代价模型选分块。</p>
+<p><strong>论文实证：</strong>作者对三种架构、最长 1M Token 的测试报告，相比 Megatron 最高 1.45 倍速度、峰值显存最高降至约 1/2.15，并在对方显存不足的 18 个配置中完成训练；相较等长切分最高 1.30 倍。最佳值不一定同时出现，也不是对某一 Scale-Up 拓扑的实测。</p>
+<p><strong>架构推断：</strong>比较增加 HBM、扩大高速互联域和调整切分策略时，先在同模型、同并行度下测每阶段前向/反向的时隙、峰值显存和跨域通信等待，判断究竟是容量、调度失配还是链路先触顶。<a href="https://arxiv.org/abs/2612.40826">PanPipe 论文</a>（2026-12-24）。</p></section>
+<section><h2>2. OCP 补扫：224G AEC 的 1–3 米料号和产品族的“最长 7 米”不是同一承诺</h2>
+<p>机柜内及相邻柜高速连接面临被动铜损耗限制；有源电缆借助 retimer 延伸距离，但把功耗与散热负担带到端口。<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 原始资料索引</a>（10月12–15日）列出 Molex/Broadcom 224G AEC 专场。与之对照，<a href="https://supplychain.molex.com/content/molex/molex-dot-com/language-masters/en/products/connectors/high-speed-pluggable-io/active-electrical-cables-aec.html">Molex 官方产品表</a>（页面未标发布日期）列出的 1.6T、224G PAM4、双端 OSFP 的 Broadcom 和 Marvell 方案均为 1.0–3.0 米；概览中长达 7 米的写法覆盖产品族及不同配置，不是该 1.6T 条目的规格。</p>
+<p><strong>证据边界与架构推断：</strong>产品表是厂商列示，不证明出货、指定主机互操作或热态满端口可靠性。布线应按实际走线路径逐链路匹配料号，分别比较 AEC 和光方案的满端口温升、误码/FEC、返修与换线时间。不能用 3 米直接界定所有铜方案，也不能把 OSFP AEC 当成 NPO 或其量产证据。</p></section>
+<section><h2>会议雷达与仍待验证的证据</h2>
+<p><a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>（2027-02-02 至 04）的 224G/448G 与节能光互联议程优先追踪通道测量条件及热态误码；<a href="https://www.ofcconference.org/">OFC 技术会</a>（03-07 至 11）、<a href="https://www.nvidia.com/gtc/faq/">GTC</a>（03-15 至 18）和<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 配电第二场</a>（正文预计1月，待定）继续追踪。未核实有设计影响的议程变更。本轮未取得 128/512/1000+ 同口径拓扑实测、NPO 量产良率与 FRU/MTTR/全生命周期成本、448G 量产链路或 800VDC 高功率柜现场换件数据；未核实 AL144、AL64、SNPO 或 ALink 的新官方规格。</p></section>
+<section><h2>系统健康自检</h2><p>五路 RSS 均可读取、XML 解析通过，最新归档可读。日报写前最新 12-26、竞品周报最新 12-21，未超期。技术预警最新 10-27，任务暂停，不等同于条件未触发。下一代架构专题最新 11-21，12-26 已运行但报告明确未完成 GitHub 写入与核验；AI Memory 最新 11-20，12-25 已运行但结果明确未发布 RSS。两路公开订阅均超过周周期加 36 小时。未核验 Follow 缓存，未改动其他任务。</p></section></article>
+</body></html>
