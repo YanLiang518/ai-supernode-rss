@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月29日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2026年12月29日</h1>
+<p><strong>本期判断：</strong>HBM4E 的 8 层 32 GB 提前量产公告，值得重算每封装容量与供电散热预算；双引擎 NPU 的稀疏实测则提醒，额定算力与内存带宽都不能替代对数据重排成本的测量。两条证据均为近七天回溯。</p>
+<section><h2>1. SK hynix 开始量产 8 层 32 GB HBM4E，先交客户认证</h2>
+<p><strong>厂商公告：</strong>SK hynix 12月27日宣布完成开发并提前启动量产，首批为八颗 32 Gb DRAM 裸片堆叠的 32 GB 版本，使用 1c DRAM、12 nm 基础裸片和 Advanced MR-MUF。厂商称，相比前代 HBM4，单引脚速率超过 16 Gb/s、能效改善超过 20%。可确认的是厂商宣布量产并可提供生产级器件供客户认证；未披露客户认证通过情况、出货规模或加速器整机实测。能效提升也不能直接换算为整机功耗下降。</p>
+<p><strong>架构推断：</strong>把单栈容量和引脚速率分开算：前者影响单卡可驻留的权重、KV 和切分需求；后者只有在控制器、封装通道和热态能持续运行时才能兑现。若假设八个 32 GB 栈，名义容量是 256 GB，这不是已发布加速器规格。验证应比较持续带宽、热态降频以及目标批量下的每 Token 能耗，而不只比较峰值。<a href="https://news.skhynix.com/en/mass-production-hbm4e/">SK hynix 原始公告</a>（2026-12-27）。</p></section>
+<section><h2>2. Duet-SpMM：双引擎 NPU 的稀疏性能取决于数据怎么摆</h2>
+<p>图学习和科学计算中的不规则稀疏矩阵，使矩阵引擎与向量引擎面对不同粒度的计算和搬运。Duet-SpMM 联合设计数据格式与跨引擎、跨核分工，把分块、重排及任务分发的开销纳入代价模型。</p>
+<p><strong>论文实验：</strong>作者在搭载昇腾 NPU 的 Atlas 800I A2 上测试 636 个稀疏矩阵；按与各基线均可完成的子集计算，内核几何平均加速分别为 3.91、2.99、1.93 倍。计入一次性开销后，论文估算 GCN 训练端到端几何平均收益相对 PyG 为 1.31 倍、相对 MindSpore-GL 为 2.28 倍。内核数据是实验，端到端数字是估算；不能外推到 MoE 或长上下文推理。</p>
+<p><strong>架构推断：</strong>对重用次数低、稀疏结构频繁变化的负载，不要把预处理摊销假定为零。应分开测格式转换、跨核搬运、引擎重叠率，再判断适合增加片上缓存、优化搬运，还是提高矩阵算力。<a href="https://arxiv.org/abs/2612.37080">Duet-SpMM 论文</a>（2026-12-22）。</p></section>
+<section><h2>会议雷达与 OCP 补扫</h2>
+<p><a href="https://www.amd.com/en/corporate/events/ces.html">AMD CES 官方议程</a>已列 2027-01-05 10:00 PT 发布会及 01-06 至 09 的展示，覆盖数据中心，但议程不等于新品承诺。继续关注<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 配电后续研讨会</a>（预计1月、日期待定）、<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>（02-02 至 04，448G/224G）、<a href="https://www.ofcconference.org/">OFC</a>（技术会 03-07 至 11）和<a href="https://www.nvidia.com/gtc/faq/">GTC</a>（03-15 至 18）。会前审议程、会中看测试条件、会后核对讲义与版本。</p>
+<p>回扫<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 录播与讲义索引</a>，本轮未找到足以更新基线的 128/512/1000+ 卡同负载拓扑实测、NPO 量产与 FRU/MTTR/全生命周期成本、224G/448G 热态规模链路，或 800VDC 高功率柜维护数据；亦未核得 AL144、AL64、SNPO、ALink 新的官方规格。</p></section>
+<section><h2>系统健康自检</h2><p>五路 GitHub RSS 均可读取、XML 解析通过，最新归档可读。主日报写前和竞品周报最新均为 12-28，未超期。技术预警公开条目至 10-27、任务仍暂停，不能归为条件未触发。架构专题公开条目至 11-21（12-26 已运行但未完成 GitHub 发布），AI Memory 至 11-20（12-25 已运行但未发布 RSS）；两路均超过周周期加 36 小时。未验证 Follow 客户端缓存，未改动其他任务。</p></section></article>
+</body></html>
