@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月30日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2026年12月30日</h1>
+<p><strong>今日架构信号：</strong>800 VDC 的维护边界要按区域设计；Agent 推理的 HBM 容量要按整任务峰值而不是单请求平均值验收。</p>
+<section><h2>1. 800 VDC：设施区保供与机柜接口断开应分区验收</h2>
+<p><strong>【新变化】</strong>OCP 会后补扫：SolarEdge 与 NVIDIA 的框架将受控设施区的故障定位与持续供电、人员操作的机柜接口快速断开分开。</p>
+<p><strong>【硬件架构影响】</strong>从只比侧车额定功率转为按区划分监测、断开和换件边界；机柜故障不应默认扩大到整条母线。</p>
+<p><strong>【关键指标与边界】</strong>厂商称中压至 800 VDC 转换级已在实验室带载；整条链路仍在验证。高阻中点接地和固态断路器是候选方案，未披露现场换件 MTTR 或整柜保护时序实测。</p>
+<p><strong>【来源】</strong><a href="https://investors.solaredge.com/news-releases/news-release-details/solaredge-advances-full-dc-powertrain-ai-data-centers-publishes">联合框架及厂商公告（2026-09-10）</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 录播与讲义（2026-10-12 至15日）</a>，非当日新品。</p></section>
+<section><h2>2. Cardea：Agent 的 KV 容量预算从单调用转向整任务</h2>
+<p><strong>【新变化】</strong>多 Agent 并行调用要等最慢分支，再生成汇总；逐请求放行可能让分支同时持有 KV，而汇总仍需额外显存。</p>
+<p><strong>【硬件架构影响】</strong>先按任务峰值 HBM 占用控制并发，再比较增加 HBM、主存卸载或多卡分摊；验收应计入重算和端到端尾时延。</p>
+<p><strong>【关键指标与边界】</strong>论文在 2 GiB KV 预算与突发负载下，相比先到先服务，任务达标率平均提高 20.5 个百分点，vLLM 抢占减少 97%。是受控实验，不代表生产显存可减少 97%。</p>
+<p><strong>【来源】</strong><a href="https://arxiv.org/abs/2612.45137">Cardea 论文（2026-12-28 UTC，北京时间12月29日）</a>。</p></section>
+<section><h2>会议雷达</h2><p><a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 配电研讨会</a>预计1月、日期待定；<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>（2月2–4日）重点看 224G/448G；后续为<a href="https://www.ofcconference.org/">OFC</a>（技术会3月7–11日）与<a href="https://www.nvidia.com/gtc/faq/">GTC</a>（3月15–18日）。未核得可更新基线的 128/512/1000+ 同负载拓扑实测、NPO 量产/FRU/MTTR/生命周期成本、224G/448G 规模热态证据，或 AL144/AL64/SNPO/ALink 新官方规格。未将历史会期算作新动态。</p></section>
+<section><h2>系统健康自检</h2><p>五路 RSS 均可读、XML 有效、最新归档可读；日报和竞品周报未超期。技术预警仍暂停；架构专题及 AI Memory 公开条目仍停在11月21日及11月20日，均超过周周期加36小时，最近有运行但未完成公开发布。Follow 缓存未核验；未改动其他任务。</p></section></article>
+</body></html>
