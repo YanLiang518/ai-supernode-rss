@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2026年12月31日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2026年12月31日</h1>
+<p><strong>今日架构信号：</strong>近封装互联开始把板级接口与铜光选型拆开；多 HBM Decode 则要先保住本地访存，再追求核利用率。</p>
+<section><h2>1. NPO：先定板级接口，不把铜光选型焊死</h2>
+<p><strong>【新变化】</strong>OCP 会后补扫：Amphenol 的 Open CPX 授权设计列出 8×8、8×12 两种接口配置；UltraPass HD/XR 另列铜光互换的适配器路线。</p>
+<p><strong>【硬件架构影响】</strong>板级布局可先评估共用接口，再分别验证铜与光的信号预算、压接、冷却、光纤出线和换件路径。可互换不等于可热插拔。</p>
+<p><strong>【关键指标与边界】</strong>224G→448G 是厂商迁移定位；接口配置不是通道数或带宽承诺，未见同板跨厂互操作、热态误码、量产良率、现场 MTTR 或生命周期成本数据。</p>
+<p><strong>【来源】</strong><a href="https://www.amphenol-cs.com/product-series/npo-interconnect.html">Amphenol 产品页（未标发布日期）</a>；<a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 录播与讲义（2026-10-12 至 15）</a>，非当日新品。</p></section>
+<section><h2>2. CapsuleGQA：多 HBM Decode 按 KV 分块就近调度</h2>
+<p><strong>【新变化】</strong>固定计算块、整请求分派容易在低并发或混合长度下造成核闲置及 HBM 域失衡。CapsuleGQA 改按 KV 分块派工，按查询组宽度调整 Arm SME 计算块。</p>
+<p><strong>【硬件架构影响】</strong>多域服务器验收应拆开测本地与跨域 KV 带宽、核利用率和不同长度混跑的尾时延；不能只用总 HBM 带宽推算吞吐。</p>
+<p><strong>【关键指标与边界】</strong>论文在 592 核、16 个 HBM 域上测试 20 种 GQA 负载，较其基线快 1.21–18.25 倍；这是 attention decode 测试，不是整模型服务或 GPU 对比。</p>
+<p><strong>【来源】</strong><a href="https://arxiv.org/abs/2612.46264">CapsuleGQA 论文（2026-12-29，七天回溯）</a>。</p></section>
+<section><h2>会议雷达</h2><p><a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>（2027-02-02 至 04）优先追踪 224G/448G 热态互操作；<a href="https://www.opencompute.org/events/ocp-tech-day/open-systems-for-ai-virtual-workshop-power-distribution-part-2/">OCP 配电研讨会</a>预计1月、日期待定；继续跟踪 <a href="https://www.ofcconference.org/">OFC</a>、<a href="https://www.nvidia.com/gtc/faq/">GTC</a>。本轮未核得新增 128/512/1000+ 同负载拓扑实测、800VDC 现场换件数据或 AL144/AL64/SNPO/ALink 官方规格。</p></section>
+<section><h2>系统告警</h2><p>五路 RSS 均可读、XML 有效、最新归档可读；日报与竞品周报未超期。技术预警仍暂停；架构专题及 AI Memory 分别停在 11-21、11-20，均超过周周期加 36 小时，最近有运行但未完成公开发布。Follow 缓存未核验；未改动其他任务。</p></section></article>
+</body></html>
