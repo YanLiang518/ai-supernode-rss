@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AI算力架构前沿简报｜2027年1月1日</title><style>:root{color-scheme:light dark}body{max-width:56rem;margin:auto;padding:1.5rem;line-height:1.7}section{margin:2rem 0}article{overflow-wrap:anywhere}</style></head><body>
+<article lang="zh-CN"><h1>AI算力架构前沿简报｜2027年1月1日</h1>
+<p><strong>今日架构信号：</strong>3 kW 级 XPU 的冷板要按计算裸片与 HBM 的热图设计；稀疏循环状态则可以用 CPU 和主存换 GPU 并发。本期两条均为近七天回溯。</p>
+<section><h2>1. Broadcom × Frore：冷板从按总功耗选型转向按封装热图定制</h2>
+<p><strong>【新变化】</strong>Frore 为 Broadcom 的 3.5D XDSiP 加速器，按计算裸片和 HBM 的热分布设计定制 LiquidJet 冷板。</p>
+<p><strong>【硬件架构影响】</strong>同一封装内的局部热流差异，使总 TDP 不再足以决定流道设计。机框需联合核查热点温度、压降、并联支路流量及冷板更换后的重复性。</p>
+<p><strong>【关键指标与边界】</strong>厂商公布 XPU 超过 3,000 W，计算热点和 HBM 热流密度分别超过 400、100 W/cm²；按冷板最高温度计算的热阻为 0.0079 °C/W。这不是结到冷却液热阻，也不证明整柜效率或现场 MTTR。</p>
+<p><strong>【来源】</strong><a href="https://www.frore.com/media-room/frore-systems-collaborates-with-broadcom-to-deliver-liquidjet-to-cool-next-generation-3-5d-ai-xpus">Frore 原始公告（2026-12-28）</a>。</p></section>
+<section><h2>2. GhostCake：稀疏循环状态不必整份驻留显存</h2>
+<p><strong>【新变化】</strong>稀疏线性注意力每步只更新少量旧状态行，不同于追加式 KV。GhostCake 让固定 CPU 线程在主存原地更新，GPU 保留活跃批次和部分状态。</p>
+<p><strong>【硬件架构影响】</strong>显存容量约束部分转为主存带宽、CPU 核数和主机到 GPU 的细粒度搬运。评估应测 PCIe 小传输、NUMA 放置和并发下每 Token 尾时延。</p>
+<p><strong>【关键指标与边界】</strong>论文在 24 GB RTX 4090 上报告两种 SDM 配置吞吐为全 GPU 的 2.2、4.5 倍；较小配置的单 Token 时延同时增加 26%。SDM 实验使用随机权重，不代表生产模型或通用 KV 卸载收益。</p>
+<p><strong>【来源】</strong><a href="https://arxiv.org/html/2612.47987v1">GhostCake 论文（2026-12-30）</a>。</p></section>
+<section><h2>会议雷达</h2><p><a href="https://www.opencompute.org/events/ocp-summit/2026-ocp-global-summit/recorded-content/">OCP 2026 讲义索引</a>的冷板议题继续追踪；本轮未核得 128/512/1000+ 同负载拓扑、NPO 量产/FRU/MTTR/成本、224G/448G 热态规模链路及 800 VDC 现场换件的新实测，也未核得 AL144/AL64/SNPO/ALink 新官方规格。近期看 <a href="https://www.amd.com/en/corporate/events/ces.html">AMD CES</a>、<a href="https://www.oiforum.com/meetings-events/speaking-engagements-and-supported-events/">DesignCon/OIF</a>、<a href="https://www.ofcconference.org/">OFC</a> 和 <a href="https://www.nvidia.com/gtc/faq/">GTC</a>。</p></section>
+<section><h2>系统告警</h2><p>五路 RSS XML 均有效，最新归档可读；日报及竞品周报未超期。技术预警仍暂停；架构专题与 AI Memory 的公开条目仍停在 2026-11-21、11-20，均超过周周期加 36 小时，近期有运行但未完成公开发布。Follow 缓存未核验；未改动其他任务。</p></section></article>
+</body></html>
